@@ -34,6 +34,44 @@ public class CoreHarness {
         for (Catalog.Cosmetic c : Catalog.ofType(Type.TAG)) check(c.tagText().startsWith("[") && c.colors().length == 1, "tag data " + c.id());
         check(Type.parse("Trails") == Type.TRAIL && Type.parse("x") == null, "type parsing");
 
+        // chat tag + name style pieces
+        Catalog.Cosmetic legend = Catalog.ALL.get("tag_legend"), aqua = Catalog.ALL.get("name_aqua"), rainbow = Catalog.ALL.get("name_rainbow");
+        var tagSeg = NameFormat.tag(legend);
+        check(tagSeg.size() == 1 && tagSeg.get(0).text().equals("[Legend] ") && tagSeg.get(0).rgb() == 0xFFAA00, "tag piece is '[Legend] ' in its colour");
+        check(NameFormat.tag(null).isEmpty() && NameFormat.tag(aqua).isEmpty(), "no tag piece without a tag (a name style is not a tag)");
+        var nameSeg = NameFormat.styledName("CromHaz", aqua);
+        check(nameSeg.size() == 7 && nameSeg.get(0).rgb() == 0x00FFFF && nameSeg.get(6).rgb() == 0x0066FF && NameFormat.plain(nameSeg).equals("CromHaz"), "gradient name is one piece per letter, first and last colours right");
+        check(NameFormat.styledName("CromHaz", null).isEmpty() && NameFormat.styledName("CromHaz", legend).isEmpty() && NameFormat.styledName("", aqua).isEmpty(), "no name pieces without a name style");
+        check(NameFormat.styledName("A", rainbow).size() == 1, "single letter name works with the rainbow");
+        check(NameFormat.styledName("a\uD83D\uDE00b", aqua).size() == 3, "an emoji in a name is one piece, not split");
+        check(NameFormat.plain(NameFormat.full("CromHaz", legend, null)).equals("[Legend] CromHaz") && !NameFormat.full("CromHaz", legend, null).get(1).coloured(), "tag only: tag then the plain name");
+        check(NameFormat.plain(NameFormat.full("CromHaz", legend, aqua)).equals("[Legend] CromHaz") && NameFormat.full("CromHaz", legend, aqua).size() == 8, "tag and style together");
+        check(NameFormat.plain(NameFormat.full("CromHaz", null, null)).equals("CromHaz"), "nothing equipped: just the name");
+        check(NameFormat.legacy(NameFormat.tag(legend)).equals("\u00a7x\u00a7f\u00a7f\u00a7a\u00a7a\u00a70\u00a70[Legend] \u00a7r"), "legacy colour codes for a tag (hex form, ends with a reset)");
+        check(NameFormat.legacy(NameFormat.full("Bob", legend, null)).endsWith("\u00a7rBob"), "plain name after a tag gets a reset in front of it");
+        check(NameFormat.legacy(NameFormat.full("Bob", null, null)).equals("Bob"), "no colour codes when nothing is coloured");
+
+        // chat settings
+        check(ChatMode.parse(null) == ChatMode.REPLACE && ChatMode.parse(" ") == ChatMode.REPLACE && ChatMode.parse("Replace") == ChatMode.REPLACE, "chat mode defaults to replace");
+        check(ChatMode.parse("wrap") == ChatMode.WRAP && ChatMode.parse("OFF") == ChatMode.OFF && ChatMode.parse("false") == ChatMode.OFF, "chat mode wrap and off");
+        check(ChatMode.parse("banana") == null, "unknown chat mode is reported, not guessed");
+        var def = ChatFormat.parse(ChatFormat.DEFAULT);
+        check(def.size() == 4 && def.get(0).kind() == ChatFormat.Kind.TEXT && def.get(0).text().equals("<") && def.get(1).kind() == ChatFormat.Kind.NAME
+            && def.get(2).text().equals("> ") && def.get(3).kind() == ChatFormat.Kind.MESSAGE, "default format is <name> message");
+        check(ChatFormat.parse(null).size() == 4 && ChatFormat.parse("no placeholder").size() == 4 && !ChatFormat.isValid("{name} only") && ChatFormat.isValid("{MESSAGE}"), "a format without {message} falls back to the default");
+        var custom = ChatFormat.parse("{NAME} >> {message}!");
+        check(custom.size() == 4 && custom.get(0).kind() == ChatFormat.Kind.NAME && custom.get(1).text().equals(" >> ") && custom.get(2).kind() == ChatFormat.Kind.MESSAGE && custom.get(3).text().equals("!"), "custom format, placeholders not case-sensitive");
+        check(ChatFormat.parse("{message}").size() == 1, "message-only format");
+
+        // chat runs on another thread: equipping while reading must not blow up
+        Selections shared = new Selections(); UUID su = UUID.randomUUID(); var any = (java.util.function.Predicate<Catalog.Cosmetic>) c -> true;
+        var failure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        Thread writer = new Thread(() -> { try { for (int i = 0; i < 50000; i++) { shared.equip(su, i % 2 == 0 ? "tag_gg" : "tag_legend", any); shared.equip(su, "name_aqua", any); if (i % 7 == 0) shared.clear(su); } } catch (Throwable t) { failure.set(t); } });
+        Thread reader = new Thread(() -> { try { for (int i = 0; i < 50000; i++) { shared.get(su, Type.TAG); shared.get(su, Type.NAME); shared.all(su); } } catch (Throwable t) { failure.set(t); } });
+        writer.start(); reader.start();
+        try { writer.join(); reader.join(); } catch (InterruptedException ie) { failure.set(ie); }
+        check(failure.get() == null, "equipping while chat reads is thread-safe");
+
         // pack hash helpers
         check(PackHash.toHex(PackHash.sha1("abc".getBytes())).equals("a9993e364706816aba3e25717850c26c9cd0d89d"), "sha1 of abc");
         check(PackHash.isAuto("auto") && PackHash.isAuto(" AUTO ") && PackHash.isAuto("") && PackHash.isAuto(null) && !PackHash.isAuto("d127ccd39d85422afbe9ed74f57e7387783e6509"), "auto detection");

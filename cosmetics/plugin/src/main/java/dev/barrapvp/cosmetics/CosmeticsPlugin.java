@@ -1,6 +1,8 @@
 package dev.barrapvp.cosmetics;
 
 import dev.barrapvp.cosmetics.core.*;
+import io.papermc.paper.chat.ChatRenderer;
+import io.papermc.paper.event.player.AsyncChatEvent;
 import java.io.File;
 import java.io.IOException;
 import java.net.URI;
@@ -9,9 +11,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -20,6 +25,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -28,7 +35,9 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.RegisteredListener;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scoreboard.Team;
 
 public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Listener {
     private static final String DEFAULT_PACK_URL = "https://raw.githubusercontent.com/Drakehash/barra-store/main/skins/BarraSkins-pack.zip";
@@ -41,23 +50,45 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     private NamespacedKey fireworkMarker;
     private int tick = 0;
 
+    // Chat settings are read on the main thread and used by the chat thread, hence volatile.
+    private volatile ChatMode chatMode = ChatMode.REPLACE;
+    private volatile String chatFormatRaw = ChatFormat.DEFAULT;
+    private volatile List<ChatFormat.Token> chatFormat = ChatFormat.parse(ChatFormat.DEFAULT);
+    // What the chat hook last saw, so /cosmetics debug can say whether another plugin is swallowing chat.
+    private volatile long lastChatAt = 0;
+    private volatile String lastChatBy = "";
+    private volatile String lastChatResult = "";
+    private final Set<UUID> tabNameSet = ConcurrentHashMap.newKeySet();   // players whose tab name we changed
+
     @Override public void onEnable() {
         saveDefaultConfig();
         fireworkMarker = new NamespacedKey(this, "harmless");
         dataFile = new File(getDataFolder(), "players.yml");
         load();
+        loadChatConfig();
         getCommand("cosmetics").setExecutor(this);
         getCommand("skin").setExecutor(this);
         refreshPackHash();
         getServer().getPluginManager().registerEvents(this, this);
         int every = Math.max(1, getConfig().getInt("effects.trail-interval-ticks", 3));
         getServer().getScheduler().runTaskTimer(this, this::trailTick, every, every);
-        for (Player p : getServer().getOnlinePlayers()) { selections.prune(p.getUniqueId(), c -> owns(p, c)); refreshDisplay(p); }
+        for (Player p : getServer().getOnlinePlayers()) { selections.prune(p.getUniqueId(), c -> owns(p, c)); refreshTabName(p); }
     }
 
     @Override public void onDisable() {
         save();
-        for (Player p : getServer().getOnlinePlayers()) { p.displayName(null); p.playerListName(null); }
+        for (Player p : getServer().getOnlinePlayers()) clearTabName(p);
+    }
+
+    private void loadChatConfig() {
+        String m = getConfig().getString("chat.mode", "replace");
+        ChatMode mode = ChatMode.parse(m);
+        if (mode == null) { getLogger().warning("chat.mode must be replace, wrap or off (got \"" + m + "\"); using replace."); mode = ChatMode.REPLACE; }
+        chatMode = mode;
+        String f = getConfig().getString("chat.format", ChatFormat.DEFAULT);
+        if (!ChatFormat.isValid(f)) { getLogger().warning("chat.format must contain {message}; using " + ChatFormat.DEFAULT); f = ChatFormat.DEFAULT; }
+        chatFormatRaw = f;
+        chatFormat = ChatFormat.parse(f);
     }
 
     // ---------- ownership ----------
@@ -92,27 +123,84 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     @EventHandler public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         selections.prune(p.getUniqueId(), c -> owns(p, c));
-        refreshDisplay(p);
+        refreshTabName(p);
         sendPack(p);
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e) { lastPos.remove(e.getPlayer().getUniqueId()); }
+    @EventHandler public void onQuit(PlayerQuitEvent e) {
+        lastPos.remove(e.getPlayer().getUniqueId());
+        tabNameSet.remove(e.getPlayer().getUniqueId());
+    }
 
-    // ---------- chat tag + name style (via display name, so chat and tab both pick it up) ----------
-    private void refreshDisplay(Player p) {
-        Catalog.Cosmetic tag = selections.get(p.getUniqueId(), Type.TAG);
-        Catalog.Cosmetic name = selections.get(p.getUniqueId(), Type.NAME);
-        if (tag == null && name == null) { p.displayName(null); p.playerListName(null); return; }
+    // ---------- chat tag + name style ----------
+    private static Component toComponent(List<NameFormat.Segment> segments) {
         Component out = Component.empty();
-        if (tag != null) out = out.append(Component.text(tag.tagText() + " ", TextColor.color(tag.colors()[0])));
-        String n = p.getName();
-        if (name != null) {
-            int[] cols = Gradient.colors(n.length(), name.colors());
-            for (int i = 0; i < n.length(); i++) out = out.append(Component.text(String.valueOf(n.charAt(i)), TextColor.color(cols[i])));
+        for (NameFormat.Segment s : segments)
+            out = out.append(s.coloured() ? Component.text(s.text(), TextColor.color(s.rgb())) : Component.text(s.text()));
+        return out;
+    }
+
+    /**
+     * The name shown in chat: the tag, then the gradient name if there is a name style, otherwise the name exactly as
+     * the server already shows it (so a colour from a rank or team survives when only a tag is equipped).
+     */
+    private static Component decoratedName(Player source, Component displayName, Catalog.Cosmetic tag, Catalog.Cosmetic style) {
+        Component out = toComponent(NameFormat.tag(tag));
+        List<NameFormat.Segment> styled = NameFormat.styledName(source.getName(), style);
+        return styled.isEmpty() ? out.append(displayName) : out.append(toComponent(styled));
+    }
+
+    /**
+     * Rewrites how the chat line is drawn for players who have a tag or name style equipped. This runs last (MONITOR)
+     * so that no other plugin can overwrite it; it only changes the look of the line, never the text, who receives
+     * it, or whether it is sent. Other plugins that cancel chat and send their own line are not something it can
+     * change; /cosmetics debug shows when that is happening.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChat(AsyncChatEvent e) {
+        Player p = e.getPlayer();
+        lastChatAt = System.currentTimeMillis();
+        lastChatBy = p.getName();
+        if (e.isCancelled()) { lastChatResult = "cancelled by another plugin before it reached this plugin"; return; }
+        ChatMode mode = chatMode;
+        if (mode == ChatMode.OFF) { lastChatResult = "chat mode is off, left alone"; return; }
+        Catalog.Cosmetic tag = selections.get(p.getUniqueId(), Type.TAG);
+        Catalog.Cosmetic style = selections.get(p.getUniqueId(), Type.NAME);
+        if (tag == null && style == null) { lastChatResult = "nothing equipped, left alone"; return; }
+        ChatRenderer previous = e.renderer();
+        if (mode == ChatMode.WRAP) {
+            e.renderer((source, displayName, message, viewer) -> previous.render(source, decoratedName(source, displayName, tag, style), message, viewer));
         } else {
-            out = out.append(Component.text(n));
+            List<ChatFormat.Token> format = chatFormat;
+            e.renderer((source, displayName, message, viewer) -> {
+                Component name = decoratedName(source, displayName, tag, style)
+                    .hoverEvent(source)
+                    .clickEvent(ClickEvent.suggestCommand("/tell " + source.getName() + " "));
+                Component line = Component.empty();
+                for (ChatFormat.Token t : format) {
+                    Component part = switch (t.kind()) {
+                        case TEXT -> Component.text(t.text());
+                        case NAME -> name;
+                        case MESSAGE -> message;
+                    };
+                    line = line.append(part);
+                }
+                return line;
+            });
         }
-        p.displayName(out);
-        p.playerListName(out);
+        lastChatResult = "rewrote the chat line (" + mode.name().toLowerCase(Locale.ROOT) + " mode)";
+    }
+
+    // ---------- tab list name (TAB draws its own tab list, so we stay out of its way when it is installed) ----------
+    private void refreshTabName(Player p) {
+        Catalog.Cosmetic tag = selections.get(p.getUniqueId(), Type.TAG);
+        Catalog.Cosmetic style = selections.get(p.getUniqueId(), Type.NAME);
+        if (tag == null && style == null) { clearTabName(p); return; }
+        if (getServer().getPluginManager().isPluginEnabled("TAB")) return;
+        p.playerListName(toComponent(NameFormat.full(p.getName(), tag, style)));
+        tabNameSet.add(p.getUniqueId());
+    }
+    private void clearTabName(Player p) {
+        if (tabNameSet.remove(p.getUniqueId())) p.playerListName(null);
     }
 
     // ---------- kill effects ----------
@@ -242,7 +330,12 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     @Override public boolean onCommand(CommandSender s, Command cmd, String label, String[] args) {
         if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && args[0].equalsIgnoreCase("reload")) {
             if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
-            reloadConfig(); refreshPackHash(); s.sendMessage("BarraCosmetics config reloaded.");
+            reloadConfig(); loadChatConfig(); refreshPackHash(); s.sendMessage("BarraCosmetics config reloaded.");
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && args[0].equalsIgnoreCase("debug")) {
+            if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
+            debug(s, args);
             return true;
         }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
@@ -251,10 +344,10 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         if (args.length == 0 || args[0].equalsIgnoreCase("list")) { list(p); return true; }
         if (args[0].equalsIgnoreCase("reset") || SkinManager.isSkinId(args[0])) { skins.handle(p, args); return true; }   // /cosmetics sword_void works too
         if (args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("unequip")) {
-            if (args.length == 1) { boolean had = selections.clear(u); refreshDisplay(p); save(); p.sendMessage(had ? "All cosmetics unequipped." : "You had nothing equipped."); return true; }
+            if (args.length == 1) { boolean had = selections.clear(u); refreshTabName(p); save(); p.sendMessage(had ? "All cosmetics unequipped." : "You had nothing equipped."); return true; }
             Type t = Type.parse(args[1]);
             if (t == null) { p.sendMessage("Use: /cosmetics off [kill|trail|tag|name]"); return true; }
-            boolean had = selections.unequip(u, t); refreshDisplay(p); save();
+            boolean had = selections.unequip(u, t); refreshTabName(p); save();
             p.sendMessage(had ? "Unequipped your " + t.label + "." : "You had no " + t.label + " equipped.");
             return true;
         }
@@ -264,11 +357,60 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
             case NOT_OWNED -> p.sendMessage("You don't own that yet - get it on the store.");
             case EQUIPPED -> {
                 Catalog.Cosmetic c = Catalog.ALL.get(args[0].toLowerCase());
-                refreshDisplay(p); save();
-                p.sendMessage("Equipped " + c.name() + " (" + c.type().label + ").");
+                refreshTabName(p); save();
+                p.sendMessage("Equipped " + c.name() + " (" + c.type().label + ")."
+                    + (c.type() == Type.TAG || c.type() == Type.NAME ? " Say something in chat to see it." : ""));
             }
         }
         return true;
+    }
+
+    // ---------- /cosmetics debug (admins): who else is handling chat, and what this plugin saw ----------
+    private void debug(CommandSender s, String[] args) {
+        s.sendMessage("== BarraCosmetics debug ==");
+        s.sendMessage("Chat mode: " + chatMode.name().toLowerCase(Locale.ROOT) + (chatMode == ChatMode.REPLACE ? "  (format " + chatFormatRaw + ")" : ""));
+        if (lastChatAt == 0) s.sendMessage("Last chat message seen by this plugin: none yet - say something in chat, then run this again.");
+        else s.sendMessage("Last chat message seen by this plugin: " + lastChatBy + ", " + (System.currentTimeMillis() - lastChatAt) / 1000 + "s ago - " + lastChatResult);
+        s.sendMessage("Plugins listening to chat, in the order they run:");
+        listChatListeners(s, AsyncChatEvent.getHandlerList());
+        HandlerList old = oldChatHandlers();
+        if (old != null && old.getRegisteredListeners().length > 0) { s.sendMessage("Plugins listening to old-style chat:"); listChatListeners(s, old); }
+        s.sendMessage("Other plugins: " + pluginStates("TAB", "PlaceholderAPI", "LuckPerms", "Vault", "Essentials", "EssentialsChat", "Geyser-Spigot"));
+        Player target = args.length > 1 ? getServer().getPlayerExact(args[1]) : (s instanceof Player self ? self : null);
+        if (target == null) { if (args.length > 1) s.sendMessage("Player " + args[1] + " is not online."); return; }
+        Catalog.Cosmetic tag = selections.get(target.getUniqueId(), Type.TAG);
+        Catalog.Cosmetic style = selections.get(target.getUniqueId(), Type.NAME);
+        Team team = target.getScoreboard().getEntryTeam(target.getName());
+        s.sendMessage(target.getName() + ": tag " + (tag == null ? "none" : tag.id()) + ", name style " + (style == null ? "none" : style.id())
+            + ", display name \"" + PlainTextComponentSerializer.plainText().serialize(target.displayName()) + "\""
+            + ", scoreboard team " + (team == null ? "none" : team.getName()));
+    }
+
+    private void listChatListeners(CommandSender s, HandlerList handlers) {
+        RegisteredListener[] all = handlers.getRegisteredListeners();
+        if (all.length == 0) { s.sendMessage("  (none)"); return; }
+        for (int i = 0; i < all.length && i < 20; i++) {
+            RegisteredListener rl = all[i];
+            s.sendMessage("  " + rl.getPriority() + "  " + rl.getPlugin().getName()
+                + (rl.getPlugin() == this ? " (this plugin)" : "") + (rl.isIgnoringCancelled() ? "" : " (also sees cancelled chat)"));
+        }
+        if (all.length > 20) s.sendMessage("  ... and " + (all.length - 20) + " more");
+    }
+
+    /** Looked up by name because Paper marks the old chat event as deprecated; plugins that still use it matter for this report. */
+    private static HandlerList oldChatHandlers() {
+        try { return (HandlerList) Class.forName("org.bukkit.event.player.AsyncPlayerChatEvent").getMethod("getHandlerList").invoke(null); }
+        catch (ReflectiveOperationException | ClassCastException ex) { return null; }
+    }
+
+    private String pluginStates(String... names) {
+        StringBuilder sb = new StringBuilder();
+        for (String n : names) {
+            var pl = getServer().getPluginManager().getPlugin(n);
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(n).append(pl == null ? " not installed" : pl.isEnabled() ? " on" : " DISABLED");
+        }
+        return sb.toString();
     }
 
     private void list(Player p) {
@@ -288,9 +430,11 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         if (c.getName().equalsIgnoreCase("skin")) return skins.complete(args);
         if (args.length == 1) {
             List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.addAll(Skins.ALL.keySet()); o.add("list"); o.add("off"); o.add("reset");
-            if (s.hasPermission("barracosmetics.admin")) o.add("reload");
+            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); }
             return o.stream().filter(x -> x.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("debug") && s.hasPermission("barracosmetics.admin"))
+            return getServer().getOnlinePlayers().stream().map(Player::getName).filter(x -> x.toLowerCase().startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("off"))
             return List.of("kill", "trail", "tag", "name").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && SkinManager.isSkinId(args[0]) && "worn".startsWith(args[1].toLowerCase())) return List.of("worn");

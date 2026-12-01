@@ -31,3 +31,18 @@ test("every store cosmetic is handled by exactly one plugin", () => {
   }
   assert.strictEqual(cosIds.length + skinIds.length, items.length);
 });
+
+test("chat settings: shipped config matches the code defaults and debug is declared", () => {
+  const cfg = fs.readFileSync(path.join(PL, "src/main/resources/config.yml"), "utf8");
+  const fmt = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/core/ChatFormat.java"), "utf8");
+  const def = fmt.match(/DEFAULT = "([^"]+)"/)[1];
+  assert.match(cfg, /^chat:\s*$/m);
+  assert.match(cfg, /^  mode: replace\s*$/m);
+  assert.ok(cfg.includes(`format: "${def}"`), "config.yml chat.format must equal ChatFormat.DEFAULT");
+  assert.ok(def.includes("{message}") && def.includes("{name}"));
+  const yml = fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8");
+  assert.match(yml, /usage: \/cosmetics .*debug/);
+  const main = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/CosmeticsPlugin.java"), "utf8");
+  assert.match(main, /@EventHandler\(priority = EventPriority\.MONITOR\)\s+public void onChat\(AsyncChatEvent/);
+  assert.ok(!/displayName\(null\)/.test(main), "must not reset other plugins' display names");
+});

@@ -16,3 +16,15 @@ effects:
   kill-effects-on-mobs: false
   # Trails are drawn every this many ticks (20 ticks = 1 second). Higher = lighter on the server.
   trail-interval-ticks: 3
+
+# How chat tags and name styles appear in chat.
+chat:
+  # replace = this plugin draws the chat line for players who have a tag or name style equipped, as <[Tag] Name> message.
+  #           It runs last, so it works however the rest of the server's chat is set up.
+  # wrap    = keep another chat plugin's layout (ranks, prefixes) and only swap the name in it.
+  #           Only works if that plugin uses Paper's chat renderer, and the name is replaced by [tag] + styled name.
+  # off     = never touch chat.
+  # Players with nothing equipped are never touched in any mode. To see what else is handling chat: /cosmetics debug
+  mode: replace
+  # Used by replace mode. {name} = [tag] + styled name, {message} = what the player typed. Must contain {message}.
+  format: "<{name}> {message}"

@@ -82,7 +82,7 @@ The store only hands out permissions. The visuals come from plugins you choose. 
 | Category | Permission | What to use |
 |---|---|---|
 | Kill Effects, Trails | `barracosmetics.<id>` | **BarraCosmetics** (in `cosmetics/`) - `/cosmetics <id>` |
-| Chat Tags / Name Styles | `barracosmetics.tag_<x>` / `name_<x>` | **BarraCosmetics** - `/cosmetics <id>` (shows in chat and tab) |
+| Chat Tags / Name Styles | `barracosmetics.tag_<x>` / `name_<x>` | **BarraCosmetics** - `/cosmetics <id>` (shows in chat) |
 | Weapon / Armour Skins | `barracosmetics.sword_<x>` / `armor_<x>` | **BarraCosmetics** + the resource pack in `skins/` - `/skin <id>` |
 
 Ask me and I'll build any of these for you.

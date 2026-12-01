@@ -1,8 +1,0 @@
--proc:none
--Xmaxerrs
-2000
--d
-/tmp/syn
--sourcepath
-src/main/java
-src/main/java/dev/barrapvp/cosmetics/CosmeticsPlugin.java

@@ -5,3 +5,5 @@ plugin/target/
 skins/plugin/target/
 __pycache__/
 cosmetics/plugin/target/
+
+javac.*.args

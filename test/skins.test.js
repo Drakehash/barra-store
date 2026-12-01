@@ -72,3 +72,20 @@ test("shipped pack zip matches the pack folder and its .sha1 file", () => {
   (function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); fs.statSync(p).isDirectory() ? walk(p) : onDisk.push(path.relative(path.join(SK, "pack"), p).split(path.sep).join("/")); } })(path.join(SK, "pack"));
   assert.deepStrictEqual(names, onDisk.sort());
 });
+
+test("the in-game board picture is in the pack: 1:2 texture, double-sided plane, centred", () => {
+  const A = (f) => path.join(SK, "pack/assets/barra", f);
+  const [w, h] = pngSize(A("textures/item/poster.png"));
+  assert.strictEqual(h, 2 * w, "poster must be exactly 1:2 or the board is stretched");
+  assert.ok(w % 16 === 0 && h % 16 === 0, "dimensions should divide by 16 so mipmaps stay clean");
+  assert.ok(w <= 2400, "keep the poster texture small enough for every client");
+  const m = JSON.parse(fs.readFileSync(A("models/item/poster.json"), "utf8"));
+  const el = m.elements[0];
+  assert.deepStrictEqual([el.to[0] - el.from[0], el.to[1] - el.from[1], el.to[2] - el.from[2]], [16, 32, 0], "16 wide x 32 tall flat plane");
+  assert.strictEqual(el.from[1] + el.to[1], 16, "centred vertically on the entity");
+  assert.deepStrictEqual(Object.keys(el.faces).sort(), ["north", "south"]);
+  assert.deepStrictEqual(el.faces.north.uv, [16, 0, 0, 16], "back face mirrored so it reads correctly from behind");
+  assert.strictEqual(JSON.parse(fs.readFileSync(A("items/poster.json"), "utf8")).model.model, "barra:item/poster");
+  const board = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/core/Board.java"), "utf8");
+  assert.ok(board.includes('MODEL = "barra:poster"'));
+});

@@ -10,6 +10,7 @@ Weapon and armour skins, kill effects, trails, chat tags and name styles. Player
 - `/skin <id>` - put a skin on the item you hold. Armour: `/skin <id> worn` skins every piece you are wearing.
 - `/skin reset` (or `/skin reset worn`) - take the skin off. `/skin list` shows what you own.
 - `/cosmetics reload` - admin: reload config and re-check the resource pack
+- `/cosmetics board [size]` - admin: stands the cosmetics poster in front of you as a big picture (size 1-24, default 4 = 4 blocks wide, 8 tall). `/cosmetics board remove` removes the nearest one.
 - `/cosmetics debug [player]` - admin: shows which plugins handle chat, what this plugin saw on the last chat message, and a player's equipped tag/style
 
 Ops (`barracosmetics.admin`) can use everything without owning it.
@@ -48,6 +49,16 @@ chat and sending its own line; that plugin's own chat format is what needs chang
 
 **Tab list and name tags above heads:** if TAB is installed, TAB draws those and this plugin leaves them alone. Without TAB, the tab list
 shows tag and style.
+
+## The cosmetics board (big in-game poster)
+`/cosmetics board 5` places a picture of every cosmetic, its price and how to equip it, 5 blocks wide and 10 tall, a few blocks in
+front of you, facing you. It is a display entity using the pack's `barra:poster` model, so it needs the skins resource pack
+(players without it, and Bedrock players, see a blank sheet of paper). It reads correctly from both sides. Stand where you want it
+and look the way you want it to face. Walk up close to read the small text; make it bigger for a bigger crowd.
+If it looks backwards or off, `/cosmetics board remove` and place it again.
+
+To change prices or items: edit `catalog.json`, run `python3 skins/tools/build_pack.py` (redraws the poster and the pack), commit,
+then put the new pack where players download it and update the hash. The poster itself is drawn by `skins/tools/poster.py`.
 
 ## Install
 1. GitHub -> Actions -> latest run -> artifact **BarraCosmetics** -> unzip -> put `BarraCosmetics.jar` in `plugins/`.

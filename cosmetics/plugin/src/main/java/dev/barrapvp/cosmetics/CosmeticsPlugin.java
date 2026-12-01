@@ -33,11 +33,16 @@ import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.RegisteredListener;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scoreboard.Team;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Listener {
     private static final String DEFAULT_PACK_URL = "https://raw.githubusercontent.com/Drakehash/barra-store/main/skins/BarraSkins-pack.zip";
@@ -48,6 +53,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     private final List<AbstractArrow> comets = new ArrayList<>();
     private File dataFile;
     private NamespacedKey fireworkMarker;
+    private NamespacedKey boardMarker;
     private int tick = 0;
 
     // Chat settings are read on the main thread and used by the chat thread, hence volatile.
@@ -63,6 +69,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     @Override public void onEnable() {
         saveDefaultConfig();
         fireworkMarker = new NamespacedKey(this, "harmless");
+        boardMarker = new NamespacedKey(this, "board");
         dataFile = new File(getDataFolder(), "players.yml");
         load();
         loadChatConfig();
@@ -342,6 +349,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         if (cmd.getName().equalsIgnoreCase("skin")) { skins.handle(p, args); return true; }
         UUID u = p.getUniqueId();
         if (args.length == 0 || args[0].equalsIgnoreCase("list")) { list(p); return true; }
+        if (args[0].equalsIgnoreCase("board")) { board(p, args); return true; }
         if (args[0].equalsIgnoreCase("reset") || SkinManager.isSkinId(args[0])) { skins.handle(p, args); return true; }   // /cosmetics sword_void works too
         if (args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("unequip")) {
             if (args.length == 1) { boolean had = selections.clear(u); refreshTabName(p); save(); p.sendMessage(had ? "All cosmetics unequipped." : "You had nothing equipped."); return true; }
@@ -364,6 +372,49 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         }
         return true;
     }
+
+    // ---------- /cosmetics board (admins): the cosmetics poster as a big picture standing in the world ----------
+    private void board(Player p, String[] args) {
+        if (!p.hasPermission("barracosmetics.admin")) { p.sendMessage("You don't have permission to do that."); return; }
+        if (args.length > 1 && args[1].equalsIgnoreCase("remove")) {
+            ItemDisplay nearest = null;
+            double best = Double.MAX_VALUE;
+            for (Entity en : p.getNearbyEntities(60, 60, 60)) {
+                if (en instanceof ItemDisplay d && d.getPersistentDataContainer().has(boardMarker, PersistentDataType.BYTE)) {
+                    double dist = d.getLocation().distanceSquared(p.getLocation());
+                    if (dist < best) { best = dist; nearest = d; }
+                }
+            }
+            if (nearest == null) { p.sendMessage("No board within 60 blocks of you."); return; }
+            nearest.remove();
+            p.sendMessage("Removed the nearest board.");
+            return;
+        }
+        Double size = Board.parseScale(args.length > 1 ? args[1] : null);
+        if (size == null) { p.sendMessage("Use: /cosmetics board [size " + (int) Board.MIN_SCALE + "-" + (int) Board.MAX_SCALE + "]  or  /cosmetics board remove"); return; }
+        final float sc = size.floatValue();
+        Location l = p.getLocation();
+        double[] f = Board.forward(l.getYaw());
+        double dist = Board.distance(size);
+        Location at = new Location(l.getWorld(), l.getX() + f[0] * dist, l.getY() + Board.centreAbove(size) + 0.05, l.getZ() + f[1] * dist, l.getYaw(), 0f);
+        ItemStack stack = new ItemStack(Material.PAPER);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setItemModel(NamespacedKey.fromString(Board.MODEL));
+        stack.setItemMeta(meta);
+        l.getWorld().spawn(at, ItemDisplay.class, e -> {
+            e.setItemStack(stack);
+            e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+            e.setBillboard(Display.Billboard.FIXED);
+            e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(sc, sc, sc), new AxisAngle4f()));
+            e.setBrightness(new Display.Brightness(15, 15));
+            e.setViewRange(3f);
+            e.setDisplayWidth(sc * 2.5f);
+            e.setDisplayHeight(sc * 2.5f);
+            e.getPersistentDataContainer().set(boardMarker, PersistentDataType.BYTE, (byte) 1);
+        });
+        p.sendMessage("Board placed in front of you (" + trim(size) + " x " + trim(Board.height(size)) + " blocks). It needs the skins resource pack to show. Remove it with /cosmetics board remove.");
+    }
+    private static String trim(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v); }
 
     // ---------- /cosmetics debug (admins): who else is handling chat, and what this plugin saw ----------
     private void debug(CommandSender s, String[] args) {
@@ -430,9 +481,11 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         if (c.getName().equalsIgnoreCase("skin")) return skins.complete(args);
         if (args.length == 1) {
             List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.addAll(Skins.ALL.keySet()); o.add("list"); o.add("off"); o.add("reset");
-            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); }
+            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); o.add("board"); }
             return o.stream().filter(x -> x.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("board") && s.hasPermission("barracosmetics.admin"))
+            return List.of("remove", "3", "4", "6", "8").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("debug") && s.hasPermission("barracosmetics.admin"))
             return getServer().getOnlinePlayers().stream().map(Player::getName).filter(x -> x.toLowerCase().startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("off"))

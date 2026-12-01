@@ -72,6 +72,17 @@ public class CoreHarness {
         try { writer.join(); reader.join(); } catch (InterruptedException ie) { failure.set(ie); }
         check(failure.get() == null, "equipping while chat reads is thread-safe");
 
+        // in-game board
+        check(Board.parseScale(null) == 4.0 && Board.parseScale("") == 4.0 && Board.parseScale("6") == 6.0 && Board.parseScale("2.5") == 2.5, "board scale parsing");
+        check(Board.parseScale("0") == 1.0 && Board.parseScale("-3") == 1.0 && Board.parseScale("500") == 24.0, "board scale is clamped");
+        check(Board.parseScale("big") == null && Board.parseScale("NaN") == null && Board.parseScale("Infinity") == null, "bad board scale rejected");
+        check(Board.height(3) == 6 && Board.centreAbove(3) == 3 && Board.MODEL.equals("barra:poster"), "board is 1 wide x 2 tall per scale, centred");
+        double[] f0 = Board.forward(0f), f90 = Board.forward(90f), f180 = Board.forward(180f);
+        check(Math.abs(f0[0]) < 1e-9 && Math.abs(f0[1] - 1) < 1e-9, "yaw 0 faces +z (south)");
+        check(Math.abs(f90[0] + 1) < 1e-9 && Math.abs(f90[1]) < 1e-9, "yaw 90 faces -x (west)");
+        check(Math.abs(f180[1] + 1) < 1e-9, "yaw 180 faces -z (north)");
+        check(Board.distance(4) > Board.distance(1), "bigger boards go further away");
+
         // pack hash helpers
         check(PackHash.toHex(PackHash.sha1("abc".getBytes())).equals("a9993e364706816aba3e25717850c26c9cd0d89d"), "sha1 of abc");
         check(PackHash.isAuto("auto") && PackHash.isAuto(" AUTO ") && PackHash.isAuto("") && PackHash.isAuto(null) && !PackHash.isAuto("d127ccd39d85422afbe9ed74f57e7387783e6509"), "auto detection");

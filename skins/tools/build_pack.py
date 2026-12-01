@@ -1,5 +1,5 @@
 import json, os, shutil, zipfile, hashlib
-import swords2 as swords, armor2 as armor, icons2
+import swords2 as swords, armor2 as armor, icons2, poster
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 PACK = os.path.join(ROOT, "pack")
@@ -35,6 +35,14 @@ for name in armor.SETS:
     w(f"assets/{NS}/equipment/{set_id}.json", {"layers": {
         "humanoid": [{"texture": f"{NS}:{set_id}"}],
         "humanoid_leggings": [{"texture": f"{NS}:{set_id}"}]}})
+
+# The big in-game board (/cosmetics board): one flat 1 x 2 block plane, drawn on both sides so it reads correctly from either side.
+w(f"assets/{NS}/textures/item/poster.png", poster.PACK_IMAGE)
+w(f"assets/{NS}/items/poster.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/poster"}})
+face = lambda uv: {"uv": uv, "texture": "#0"}
+w(f"assets/{NS}/models/item/poster.json", {
+    "textures": {"0": f"{NS}:item/poster", "particle": f"{NS}:item/poster"},
+    "elements": [{"from": [0, -8, 8], "to": [16, 24, 8], "faces": {"south": face([0, 0, 16, 16]), "north": face([16, 0, 0, 16])}}]})
 
 out = os.path.join(ROOT, "BarraSkins-pack.zip")
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:

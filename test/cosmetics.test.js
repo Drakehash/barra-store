@@ -22,7 +22,7 @@ test("every store cosmetic is handled by exactly one plugin", () => {
   const cat = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "catalog.json"), "utf8"));
   const items = (cat.items || cat).filter(i => i.category !== "bundle");
   const cos = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/core/Catalog.java"), "utf8");
-  const skins = fs.readFileSync(path.join(__dirname, "..", "skins/plugin/src/main/java/dev/barrapvp/skins/Skins.java"), "utf8");
+  const skins = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/core/Skins.java"), "utf8");
   const cosIds = [...cos.matchAll(/add\("([a-z_]+)"/g)].map(m => m[1]);
   const skinIds = [...skins.matchAll(/add\("([a-z_]+)"/g)].map(m => m[1]);
   for (const i of items) {

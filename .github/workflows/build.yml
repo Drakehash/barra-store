@@ -21,22 +21,6 @@ jobs:
           name: BarraStoreLink
           path: plugin/target/BarraStoreLink.jar
 
-  skins:
-    name: Build the BarraSkins plugin
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: maven
-      - run: mvn -B -f skins/plugin/pom.xml package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: BarraSkins
-          path: skins/plugin/target/BarraSkins.jar
-
   cosmetics:
     name: Build the BarraCosmetics plugin
     runs-on: ubuntu-latest

@@ -81,9 +81,9 @@ The store only hands out permissions. The visuals come from plugins you choose. 
 
 | Category | Permission | What to use |
 |---|---|---|
-| Kill Effects, Trails | `barracosmetics.<id>` | A particle/cosmetics plugin whose effects can be permission-gated, or a small custom plugin |
-| Chat Tags / Name Styles | `barracosmetics.tag_<x>` | LuckPerms meta/prefix with a chat plugin: e.g. a LuckPerms meta + `/tag` command plugin |
-| Weapon / Armour Skins | `barracosmetics.sword_<x>` | A resource pack using custom model data, plus a `/skin` command that checks the permission |
+| Kill Effects, Trails | `barracosmetics.<id>` | **BarraCosmetics** (in `cosmetics/`) - `/cosmetics <id>` |
+| Chat Tags / Name Styles | `barracosmetics.tag_<x>` / `name_<x>` | **BarraCosmetics** - `/cosmetics <id>` (shows in chat and tab) |
+| Weapon / Armour Skins | `barracosmetics.sword_<x>` / `armor_<x>` | **BarraCosmetics** + the resource pack in `skins/` - `/skin <id>` |
 
 Ask me and I'll build any of these for you.
 

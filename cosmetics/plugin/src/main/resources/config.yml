@@ -1,5 +1,16 @@
 # BarraCosmetics configuration
 
+# The skins resource pack. Players get it automatically when they join, so the skins show up.
+# If you would rather set the pack in Akliz's server.properties, set enabled: false here (don't do both).
+resource-pack:
+  enabled: true
+  url: "https://raw.githubusercontent.com/Drakehash/barra-store/main/skins/BarraSkins-pack.zip"
+  # "auto" = the plugin downloads the pack once at startup and works out the hash itself.
+  # Or paste a 40-character SHA-1 hash to use that instead.
+  sha1: "auto"
+  # true = players who decline the pack are kicked
+  force: false
+
 effects:
   # Show kill effects for kills on mobs too (default: players only)
   kill-effects-on-mobs: false

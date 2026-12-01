@@ -3,6 +3,11 @@ package dev.barrapvp.cosmetics;
 import dev.barrapvp.cosmetics.core.*;
 import java.io.File;
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
@@ -26,7 +31,10 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Listener {
+    private static final String DEFAULT_PACK_URL = "https://raw.githubusercontent.com/Drakehash/barra-store/main/skins/BarraSkins-pack.zip";
     private final Selections selections = new Selections();
+    private final SkinManager skins = new SkinManager();
+    private volatile byte[] packHash = new byte[0];
     private final Map<UUID, Location> lastPos = new HashMap<>();
     private final List<AbstractArrow> comets = new ArrayList<>();
     private File dataFile;
@@ -39,6 +47,8 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         dataFile = new File(getDataFolder(), "players.yml");
         load();
         getCommand("cosmetics").setExecutor(this);
+        getCommand("skin").setExecutor(this);
+        refreshPackHash();
         getServer().getPluginManager().registerEvents(this, this);
         int every = Math.max(1, getConfig().getInt("effects.trail-interval-ticks", 3));
         getServer().getScheduler().runTaskTimer(this, this::trailTick, every, every);
@@ -83,6 +93,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         Player p = e.getPlayer();
         selections.prune(p.getUniqueId(), c -> owns(p, c));
         refreshDisplay(p);
+        sendPack(p);
     }
     @EventHandler public void onQuit(PlayerQuitEvent e) { lastPos.remove(e.getPlayer().getUniqueId()); }
 
@@ -193,11 +204,52 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         }
     }
 
-    // ---------- command ----------
+    // ---------- resource pack ----------
+    private void sendPack(Player p) {
+        if (!getConfig().getBoolean("resource-pack.enabled", true)) return;
+        String url = getConfig().getString("resource-pack.url", DEFAULT_PACK_URL).trim();
+        if (url.isEmpty()) return;
+        p.setResourcePack(url, packHash, getConfig().getBoolean("resource-pack.force", false));
+    }
+
+    /** Works out the SHA-1 the client needs: either the one in the config, or by downloading the pack ourselves. */
+    private void refreshPackHash() {
+        String cfg = getConfig().getString("resource-pack.sha1", "auto");
+        if (!PackHash.isAuto(cfg)) {
+            if (PackHash.isSha1Hex(cfg)) packHash = PackHash.fromHex(cfg);
+            else { packHash = new byte[0]; getLogger().warning("resource-pack.sha1 must be \"auto\" or a 40-character hex hash; sending the pack without a hash."); }
+            return;
+        }
+        if (!getConfig().getBoolean("resource-pack.enabled", true)) return;
+        String url = getConfig().getString("resource-pack.url", DEFAULT_PACK_URL).trim();
+        if (url.isEmpty()) return;
+        getServer().getScheduler().runTaskAsynchronously(this, () -> {
+            try {
+                HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(8)).build();
+                HttpResponse<byte[]> r = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(25)).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+                if (r.statusCode() != 200) throw new IOException("HTTP " + r.statusCode() + " - is the GitHub repo public and the link right?");
+                packHash = PackHash.sha1(r.body());
+                getLogger().info("Skins resource pack ready, hash " + PackHash.toHex(packHash));
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            } catch (Exception ex) {
+                getLogger().warning("Could not download the skins resource pack to work out its hash: " + ex.getMessage() + " (players will still be sent it, without a hash)");
+            }
+        });
+    }
+
+    // ---------- commands ----------
     @Override public boolean onCommand(CommandSender s, Command cmd, String label, String[] args) {
+        if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && args[0].equalsIgnoreCase("reload")) {
+            if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
+            reloadConfig(); refreshPackHash(); s.sendMessage("BarraCosmetics config reloaded.");
+            return true;
+        }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+        if (cmd.getName().equalsIgnoreCase("skin")) { skins.handle(p, args); return true; }
         UUID u = p.getUniqueId();
         if (args.length == 0 || args[0].equalsIgnoreCase("list")) { list(p); return true; }
+        if (args[0].equalsIgnoreCase("reset") || SkinManager.isSkinId(args[0])) { skins.handle(p, args); return true; }   // /cosmetics sword_void works too
         if (args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("unequip")) {
             if (args.length == 1) { boolean had = selections.clear(u); refreshDisplay(p); save(); p.sendMessage(had ? "All cosmetics unequipped." : "You had nothing equipped."); return true; }
             Type t = Type.parse(args[1]);
@@ -229,15 +281,19 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
                 p.sendMessage(state + c.id() + " - " + c.name());
             }
         }
+        skins.list(p);
     }
 
     @Override public List<String> onTabComplete(CommandSender s, Command c, String l, String[] args) {
+        if (c.getName().equalsIgnoreCase("skin")) return skins.complete(args);
         if (args.length == 1) {
-            List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.add("list"); o.add("off");
+            List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.addAll(Skins.ALL.keySet()); o.add("list"); o.add("off"); o.add("reset");
+            if (s.hasPermission("barracosmetics.admin")) o.add("reload");
             return o.stream().filter(x -> x.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("off"))
             return List.of("kill", "trail", "tag", "name").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+        if (args.length == 2 && SkinManager.isSkinId(args[0]) && "worn".startsWith(args[1].toLowerCase())) return List.of("worn");
         return List.of();
     }
 }

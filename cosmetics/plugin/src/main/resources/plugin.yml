@@ -2,13 +2,17 @@ name: BarraCosmetics
 version: ${project.version}
 main: dev.barrapvp.cosmetics.CosmeticsPlugin
 api-version: '1.21'
-description: Kill effects, trails, chat tags and name styles bought on the BarraPVP store.
+description: Weapon/armour skins, kill effects, trails, chat tags and name styles bought on the BarraPVP store.
 commands:
   cosmetics:
-    description: Equip or remove your store cosmetics.
-    usage: /cosmetics [list | <id> | off [kill|trail|tag|name]]
+    description: Equip or remove your store cosmetics and skins.
+    usage: /cosmetics [list | <id> | off [kill|trail|tag|name] | reset | reload]
     aliases: [cos, cosmetic]
+  skin:
+    description: Apply or remove a weapon/armour skin on the item you are holding.
+    usage: /skin <list|reset|skin_id> [worn]
+    aliases: [skins]
 permissions:
   barracosmetics.admin:
-    description: Use every cosmetic without owning it.
+    description: Use every cosmetic and skin without owning it, and reload the plugin.
     default: op

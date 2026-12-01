@@ -33,6 +33,22 @@ public class CoreHarness {
         check(distinct.size() == 6 && Gradient.colors(0, null).length == 0, "rainbow gives distinct colours; empty ok");
         for (Catalog.Cosmetic c : Catalog.ofType(Type.TAG)) check(c.tagText().startsWith("[") && c.colors().length == 1, "tag data " + c.id());
         check(Type.parse("Trails") == Type.TRAIL && Type.parse("x") == null, "type parsing");
+
+        // pack hash helpers
+        check(PackHash.toHex(PackHash.sha1("abc".getBytes())).equals("a9993e364706816aba3e25717850c26c9cd0d89d"), "sha1 of abc");
+        check(PackHash.isAuto("auto") && PackHash.isAuto(" AUTO ") && PackHash.isAuto("") && PackHash.isAuto(null) && !PackHash.isAuto("d127ccd39d85422afbe9ed74f57e7387783e6509"), "auto detection");
+        check(PackHash.isSha1Hex("D127ccd39d85422afbe9ed74f57e7387783e6509") && !PackHash.isSha1Hex("xyz") && !PackHash.isSha1Hex("d127"), "hex validation");
+        byte[] h = PackHash.fromHex("d127ccd39d85422afbe9ed74f57e7387783e6509");
+        check(h.length == 20 && (h[0] & 0xff) == 0xd1 && PackHash.toHex(h).equals("d127ccd39d85422afbe9ed74f57e7387783e6509"), "hex round trip");
+        boolean threw = false; try { PackHash.fromHex("nope"); } catch (IllegalArgumentException e) { threw = true; }
+        check(threw, "bad hex rejected");
+
+        // skins catalogue
+        check(Skins.ALL.size() == 8, "8 skins");
+        check("sword_void".equals(Skins.modelFor(Skins.ALL.get("sword_void"), "NETHERITE_SWORD")) && Skins.modelFor(Skins.ALL.get("sword_void"), "DIAMOND_AXE") == null, "weapon skins fit swords only");
+        check("armor_aqua_boots".equals(Skins.modelFor(Skins.ALL.get("armor_aqua"), "IRON_BOOTS")) && Skins.modelFor(Skins.ALL.get("armor_aqua"), "DIAMOND_SWORD") == null, "armour skins fit armour only");
+        check("barracosmetics.sword_void".equals(Skins.ALL.get("sword_void").permission()), "skin permission node");
+        for (String id : Skins.ALL.keySet()) check(!Catalog.ALL.containsKey(id), "skin id not also a cosmetic: " + id);
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
     }
 }

@@ -1,4 +1,4 @@
-package dev.barrapvp.skins;
+package dev.barrapvp.cosmetics.core;
 
 import java.util.*;
 

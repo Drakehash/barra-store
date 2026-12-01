@@ -1,0 +1,243 @@
+package dev.barrapvp.cosmetics;
+
+import dev.barrapvp.cosmetics.core.*;
+import java.io.File;
+import java.io.IOException;
+import java.util.*;
+import java.util.stream.Collectors;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.*;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.*;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Listener {
+    private final Selections selections = new Selections();
+    private final Map<UUID, Location> lastPos = new HashMap<>();
+    private final List<AbstractArrow> comets = new ArrayList<>();
+    private File dataFile;
+    private NamespacedKey fireworkMarker;
+    private int tick = 0;
+
+    @Override public void onEnable() {
+        saveDefaultConfig();
+        fireworkMarker = new NamespacedKey(this, "harmless");
+        dataFile = new File(getDataFolder(), "players.yml");
+        load();
+        getCommand("cosmetics").setExecutor(this);
+        getServer().getPluginManager().registerEvents(this, this);
+        int every = Math.max(1, getConfig().getInt("effects.trail-interval-ticks", 3));
+        getServer().getScheduler().runTaskTimer(this, this::trailTick, every, every);
+        for (Player p : getServer().getOnlinePlayers()) { selections.prune(p.getUniqueId(), c -> owns(p, c)); refreshDisplay(p); }
+    }
+
+    @Override public void onDisable() {
+        save();
+        for (Player p : getServer().getOnlinePlayers()) { p.displayName(null); p.playerListName(null); }
+    }
+
+    // ---------- ownership ----------
+    private boolean owns(Player p, Catalog.Cosmetic c) { return p.hasPermission(c.permission()) || p.hasPermission("barracosmetics.admin"); }
+
+    // ---------- persistence ----------
+    private void load() {
+        if (!dataFile.exists()) return;
+        YamlConfiguration y = YamlConfiguration.loadConfiguration(dataFile);
+        ConfigurationSection sec = y.getConfigurationSection("players");
+        if (sec == null) return;
+        for (String uid : sec.getKeys(false)) {
+            UUID u;
+            try { u = UUID.fromString(uid); } catch (IllegalArgumentException e) { continue; }
+            ConfigurationSection p = sec.getConfigurationSection(uid);
+            if (p == null) continue;
+            for (String id : p.getKeys(false)) {
+                String v = p.getString(id);
+                if (v != null) selections.equip(u, v, c -> true);   // ownership re-checked on join
+            }
+        }
+    }
+    private void save() {
+        YamlConfiguration y = new YamlConfiguration();
+        for (UUID u : selections.players())
+            for (Map.Entry<Type, String> e : selections.all(u).entrySet())
+                y.set("players." + u + "." + e.getKey().name().toLowerCase(), e.getValue());
+        try { getDataFolder().mkdirs(); y.save(dataFile); } catch (IOException e) { getLogger().warning("Could not save players.yml: " + e.getMessage()); }
+    }
+
+    // ---------- join / quit ----------
+    @EventHandler public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        selections.prune(p.getUniqueId(), c -> owns(p, c));
+        refreshDisplay(p);
+    }
+    @EventHandler public void onQuit(PlayerQuitEvent e) { lastPos.remove(e.getPlayer().getUniqueId()); }
+
+    // ---------- chat tag + name style (via display name, so chat and tab both pick it up) ----------
+    private void refreshDisplay(Player p) {
+        Catalog.Cosmetic tag = selections.get(p.getUniqueId(), Type.TAG);
+        Catalog.Cosmetic name = selections.get(p.getUniqueId(), Type.NAME);
+        if (tag == null && name == null) { p.displayName(null); p.playerListName(null); return; }
+        Component out = Component.empty();
+        if (tag != null) out = out.append(Component.text(tag.tagText() + " ", TextColor.color(tag.colors()[0])));
+        String n = p.getName();
+        if (name != null) {
+            int[] cols = Gradient.colors(n.length(), name.colors());
+            for (int i = 0; i < n.length(); i++) out = out.append(Component.text(String.valueOf(n.charAt(i)), TextColor.color(cols[i])));
+        } else {
+            out = out.append(Component.text(n));
+        }
+        p.displayName(out);
+        p.playerListName(out);
+    }
+
+    // ---------- kill effects ----------
+    @EventHandler public void onDeath(EntityDeathEvent e) {
+        LivingEntity dead = e.getEntity();
+        Player killer = dead.getKiller();
+        if (killer == null || killer.equals(dead)) return;
+        if (!(dead instanceof Player) && !getConfig().getBoolean("effects.kill-effects-on-mobs", false)) return;
+        Catalog.Cosmetic fx = selections.get(killer.getUniqueId(), Type.KILL);
+        if (fx == null || !owns(killer, fx)) return;
+        killEffect(fx.id(), dead.getLocation().add(0, 1, 0));
+    }
+
+    private void killEffect(String id, Location at) {
+        World w = at.getWorld();
+        switch (id) {
+            case "lightning_strike" -> w.strikeLightningEffect(at);    // visual + sound only, no damage or fire
+            case "crimson_burst" -> {
+                w.spawnParticle(Particle.DUST, at, 80, 0.4, 0.5, 0.4, 0.05, new Particle.DustOptions(Color.fromRGB(200, 15, 25), 1.6f));
+                w.spawnParticle(Particle.DUST, at, 30, 0.6, 0.6, 0.6, 0.1, new Particle.DustOptions(Color.fromRGB(110, 0, 10), 1.2f));
+                w.playSound(at, Sound.ENTITY_GENERIC_EXPLODE, 0.6f, 1.4f);
+            }
+            case "firework_finale" -> {
+                Firework fw = w.spawn(at, Firework.class, f -> f.getPersistentDataContainer().set(fireworkMarker, PersistentDataType.BYTE, (byte) 1));
+                FireworkMeta m = fw.getFireworkMeta();
+                m.addEffect(FireworkEffect.builder().with(FireworkEffect.Type.BALL_LARGE).withColor(Color.ORANGE, Color.AQUA, Color.LIME).withFade(Color.WHITE).flicker(true).trail(true).build());
+                m.addEffect(FireworkEffect.builder().with(FireworkEffect.Type.STAR).withColor(Color.FUCHSIA, Color.YELLOW).build());
+                fw.setFireworkMeta(m);
+                fw.detonate();
+            }
+            case "soul_harvest" -> {
+                for (int i = 0; i < 6; i++) w.spawnParticle(Particle.SOUL, at.clone().add(0, i * 0.35, 0), 4, 0.25, 0.1, 0.25, 0.02);
+                w.spawnParticle(Particle.SOUL_FIRE_FLAME, at, 25, 0.3, 0.4, 0.3, 0.03);
+                w.playSound(at, Sound.PARTICLE_SOUL_ESCAPE, 1f, 1f);
+            }
+            case "void_implosion" -> {
+                w.spawnParticle(Particle.REVERSE_PORTAL, at, 120, 0.8, 0.8, 0.8, 0.5);
+                w.spawnParticle(Particle.DUST, at, 40, 0.3, 0.3, 0.3, 0.0, new Particle.DustOptions(Color.fromRGB(110, 40, 190), 1.5f));
+                w.playSound(at, Sound.ENTITY_ENDERMAN_TELEPORT, 0.8f, 0.6f);
+            }
+            default -> { }
+        }
+    }
+
+    /** Fireworks from Firework Finale must not hurt anyone standing nearby. */
+    @EventHandler public void onFireworkDamage(EntityDamageByEntityEvent e) {
+        if (e.getDamager() instanceof Firework f && f.getPersistentDataContainer().has(fireworkMarker, PersistentDataType.BYTE)) e.setCancelled(true);
+    }
+
+    // ---------- trails ----------
+    @EventHandler public void onLaunch(ProjectileLaunchEvent e) {
+        if (!(e.getEntity() instanceof AbstractArrow a) || !(a.getShooter() instanceof Player p)) return;
+        Catalog.Cosmetic c = selections.get(p.getUniqueId(), Type.TRAIL);
+        if (c != null && c.id().equals("arrow_comet") && owns(p, c)) comets.add(a);
+    }
+
+    private void trailTick() {
+        tick++;
+        for (Player p : getServer().getOnlinePlayers()) {
+            Catalog.Cosmetic c = selections.get(p.getUniqueId(), Type.TRAIL);
+            Location now = p.getLocation();
+            Location before = lastPos.put(p.getUniqueId(), now);
+            if (c == null || c.id().equals("arrow_comet") || p.getGameMode() == GameMode.SPECTATOR || !owns(p, c)) continue;
+            if (before == null || !before.getWorld().equals(now.getWorld()) || before.distanceSquared(now) < 0.01) continue;   // only while moving
+            footTrail(c.id(), now);
+        }
+        for (Iterator<AbstractArrow> it = comets.iterator(); it.hasNext();) {
+            AbstractArrow a = it.next();
+            if (!a.isValid() || a.isInBlock() || a.isOnGround()) { it.remove(); continue; }
+            Location l = a.getLocation();
+            l.getWorld().spawnParticle(Particle.END_ROD, l, 2, 0.03, 0.03, 0.03, 0.0);
+            l.getWorld().spawnParticle(Particle.DUST, l, 3, 0.06, 0.06, 0.06, 0.0, new Particle.DustOptions(Color.fromRGB(80, 220, 255), 1.1f));
+        }
+    }
+
+    private void footTrail(String id, Location at) {
+        World w = at.getWorld();
+        Location feet = at.clone().add(0, 0.1, 0);
+        switch (id) {
+            case "flame_trail" -> w.spawnParticle(Particle.FLAME, feet, 3, 0.15, 0.02, 0.15, 0.01);
+            case "heart_trail" -> w.spawnParticle(Particle.HEART, feet.clone().add(0, 0.7, 0), 1, 0.25, 0.2, 0.25, 0.0);
+            case "enchant_glyphs" -> w.spawnParticle(Particle.ENCHANT, feet.clone().add(0, 1.0, 0), 8, 0.4, 0.5, 0.4, 0.4);
+            case "ender_warp" -> w.spawnParticle(Particle.PORTAL, feet.clone().add(0, 0.6, 0), 8, 0.25, 0.4, 0.25, 0.3);
+            case "rainbow_dust" -> {
+                int rgb = java.awt.Color.HSBtoRGB((tick * 0.04f) % 1f, 0.85f, 1f) & 0xFFFFFF;
+                w.spawnParticle(Particle.DUST, feet, 4, 0.15, 0.05, 0.15, 0.0, new Particle.DustOptions(Color.fromRGB(rgb), 1.3f));
+            }
+            default -> { }
+        }
+    }
+
+    // ---------- command ----------
+    @Override public boolean onCommand(CommandSender s, Command cmd, String label, String[] args) {
+        if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
+        UUID u = p.getUniqueId();
+        if (args.length == 0 || args[0].equalsIgnoreCase("list")) { list(p); return true; }
+        if (args[0].equalsIgnoreCase("off") || args[0].equalsIgnoreCase("unequip")) {
+            if (args.length == 1) { boolean had = selections.clear(u); refreshDisplay(p); save(); p.sendMessage(had ? "All cosmetics unequipped." : "You had nothing equipped."); return true; }
+            Type t = Type.parse(args[1]);
+            if (t == null) { p.sendMessage("Use: /cosmetics off [kill|trail|tag|name]"); return true; }
+            boolean had = selections.unequip(u, t); refreshDisplay(p); save();
+            p.sendMessage(had ? "Unequipped your " + t.label + "." : "You had no " + t.label + " equipped.");
+            return true;
+        }
+        Selections.Result r = selections.equip(u, args[0], c -> owns(p, c));
+        switch (r) {
+            case UNKNOWN -> p.sendMessage("Unknown cosmetic. Try /cosmetics list.");
+            case NOT_OWNED -> p.sendMessage("You don't own that yet - get it on the store.");
+            case EQUIPPED -> {
+                Catalog.Cosmetic c = Catalog.ALL.get(args[0].toLowerCase());
+                refreshDisplay(p); save();
+                p.sendMessage("Equipped " + c.name() + " (" + c.type().label + ").");
+            }
+        }
+        return true;
+    }
+
+    private void list(Player p) {
+        Map<Type, String> eq = selections.all(p.getUniqueId());
+        p.sendMessage("Your cosmetics - equip with /cosmetics <id>, remove with /cosmetics off [type]:");
+        for (Type t : Type.values()) {
+            p.sendMessage("-- " + t.label + "s --");
+            for (Catalog.Cosmetic c : Catalog.ofType(t)) {
+                String state = c.id().equals(eq.get(t)) ? "[equipped] " : owns(p, c) ? "[owned] " : "[locked] ";
+                p.sendMessage(state + c.id() + " - " + c.name());
+            }
+        }
+    }
+
+    @Override public List<String> onTabComplete(CommandSender s, Command c, String l, String[] args) {
+        if (args.length == 1) {
+            List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.add("list"); o.add("off");
+            return o.stream().filter(x -> x.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("off"))
+            return List.of("kill", "trail", "tag", "name").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+        return List.of();
+    }
+}

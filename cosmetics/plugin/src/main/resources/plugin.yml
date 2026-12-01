@@ -1,0 +1,14 @@
+name: BarraCosmetics
+version: ${project.version}
+main: dev.barrapvp.cosmetics.CosmeticsPlugin
+api-version: '1.21'
+description: Kill effects, trails, chat tags and name styles bought on the BarraPVP store.
+commands:
+  cosmetics:
+    description: Equip or remove your store cosmetics.
+    usage: /cosmetics [list | <id> | off [kill|trail|tag|name]]
+    aliases: [cos, cosmetic]
+permissions:
+  barracosmetics.admin:
+    description: Use every cosmetic without owning it.
+    default: op

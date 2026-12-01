@@ -1,0 +1,7 @@
+# BarraCosmetics configuration
+
+effects:
+  # Show kill effects for kills on mobs too (default: players only)
+  kill-effects-on-mobs: false
+  # Trails are drawn every this many ticks (20 ticks = 1 second). Higher = lighter on the server.
+  trail-interval-ticks: 3

@@ -12,32 +12,38 @@ Every item grants a LuckPerms permission `barracosmetics.<item_id>`. Your cosmet
 
 ---
 
-## Part 1: Put the website online (about 15 minutes)
+## Part 1: Put the website online for free (about 20 minutes)
 
-You need two accounts: **GitHub** (free) and **Render** (hosting). The paid "Starter" plan is needed because the
-site stores your prices and orders on a persistent disk. Free hosting forgets everything on restart.
+You need three free accounts: **GitHub**, **Supabase** (saves your prices/items/orders) and **Render** (runs the site).
+Neither Supabase nor Render's free plan needs a credit card. Stripe has no monthly fee (it takes a cut of each sale), but the
+account holder normally has to be an adult, so ask a parent/guardian to own it if you're under 18.
 
-1. **Upload this folder to a new private GitHub repository.** (GitHub > New repository > "uploading an existing file".
-   Don't upload `.env`.) This also makes GitHub build the plugin jar for you (Part 2).
-2. **Stripe** (stripe.com): create an account. Use **Test mode** first. Copy the **Secret key** (`sk_test_...`)
-   from Developers > API keys. The Stripe account holder normally has to be an adult, so ask a parent/guardian
-   to own the Stripe account if you're under 18.
-3. **Render** (render.com): New > **Blueprint** > pick your repo. It reads `render.yaml` and asks for:
+1. **GitHub:** upload this folder to a repository (the hidden `.github` folder must be included: it builds the plugin jar).
+2. **Supabase** (supabase.com): New project (pick a region near you, save the database password somewhere, you won't need it again).
+   - Open **SQL Editor > New query**, paste everything from `supabase.sql`, click **Run**.
+   - Open **Project Settings > API Keys** (or "API"). Copy the **Project URL** (`https://xxxx.supabase.co`) and the
+     **secret key** (`sb_secret_...`, or the legacy `service_role` key). Never use the publishable/anon key and never share the secret one.
+3. **Stripe** (stripe.com): Test mode first. Copy the **Secret key** (`sk_test_...`) from Developers > API keys.
+4. **Render** (render.com): New > **Blueprint** > pick your repo. Fill in:
    | Name | Put this |
    |---|---|
-   | `SITE_URL` | The address Render gives you, e.g. `https://barra-store.onrender.com` (set it after the first deploy, then redeploy) |
+   | `SITE_URL` | the address Render gives you, e.g. `https://barra-store.onrender.com` (set after first deploy, then redeploy) |
    | `STRIPE_SECRET_KEY` | the `sk_test_...` key |
-   | `STRIPE_WEBHOOK_SECRET` | fill in at step 4 |
+   | `STRIPE_WEBHOOK_SECRET` | fill in at step 5 |
    | `ADMIN_PASSWORD` | a long, unique password (12+ characters) |
-   | `PLUGIN_KEY` | a random secret, 24+ characters. Make one at e.g. bitwarden.com/password-generator. Save it, you need it in Part 2 |
-4. **Stripe webhook:** Developers > Webhooks > Add endpoint:
-   URL `https://YOUR-SITE/webhook`, events `checkout.session.completed` and
-   `checkout.session.async_payment_succeeded`. Copy its **Signing secret** (`whsec_...`) into Render as
-   `STRIPE_WEBHOOK_SECRET`.
-5. Open `https://YOUR-SITE/`: that's your store. **That link is what you share.** Admin is at `https://YOUR-SITE/admin`.
+   | `PLUGIN_KEY` | a random secret, 24+ characters (save it, you need it in Part 2) |
+   | `SUPABASE_URL` | the Project URL from step 2 |
+   | `SUPABASE_SECRET_KEY` | the secret key from step 2 |
+5. **Stripe webhook:** Developers > Webhooks > Add endpoint: URL `https://YOUR-SITE/webhook`, events
+   `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Copy the **Signing secret** (`whsec_...`) into Render as `STRIPE_WEBHOOK_SECRET`.
+6. Open `https://YOUR-SITE/`: that's your store. **That link is what you share.** Admin is at `https://YOUR-SITE/admin`.
+   In the Render logs you should see `Supabase is empty, starting with the default shop` the first time, then `Loaded N saved items from Supabase` after restarts.
 
-Other hosts work too (any VPS, Railway, Fly): the `Dockerfile` is included. Whatever you pick, mount a persistent
-volume at `/data` and use HTTPS (Stripe needs it for webhooks).
+**How the free plan behaves:** Render puts a free site to sleep after 15 minutes without visits and wakes it in about a minute.
+Your plugin checks the site every 10 seconds, which keeps it awake while your server is running. Because all your data lives in Supabase,
+restarts and sleeping lose nothing. A Stripe payment made while the site is asleep is retried by Stripe until the site wakes up and saves it.
+If the site can't reach Supabase it refuses to start rather than risk overwriting your data. Supabase can pause free projects that go unused for a while, so the site makes a tiny request to it twice a day to keep it active. If it ever does pause, press Restore in the Supabase dashboard.
+If you can pay later: a paid Render plan with a disk works too. Remove the Supabase values and set `DATA_DIR` to the disk's path.
 
 ## Part 2: Connect it to your Minecraft server
 

@@ -13,6 +13,7 @@ const path = require("path");
 const crypto = require("crypto");
 const express = require("express");
 const { Store, ValidationError, USERNAME_RE, commandAllowed } = require("./lib/store");
+const { SupabaseKV, restoreFromRemote } = require("./lib/remote");
 
 const ROOT = __dirname;
 const sha = (s) => crypto.createHash("sha256").update(String(s)).digest();
@@ -36,7 +37,7 @@ function parseCookies(header = "") {
 }
 
 function createApp({ stripe, rcon = null, env = process.env, dataDir = path.join(ROOT, "data"),
-                     seedPath = path.join(ROOT, "catalog.json"), publicDir = path.join(ROOT, "public") }) {
+                     seedPath = path.join(ROOT, "catalog.json"), publicDir = path.join(ROOT, "public"), remote = null }) {
   const app = express();
   if (env.TRUST_PROXY) app.set("trust proxy", Number(env.TRUST_PROXY) || 1);
   app.disable("x-powered-by");
@@ -44,6 +45,7 @@ function createApp({ stripe, rcon = null, env = process.env, dataDir = path.join
 
   const prefixes = (env.ALLOWED_PREFIXES || "lp user ").split("|").filter(Boolean);
   const store = new Store({ dataDir, seedPath, publicDir, allowedPrefixes: prefixes });
+  if (remote) store.attachRemote(remote);
   const logFile = path.join(dataDir, "store.log");
   const log = (line) => { try { fs.appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`); } catch {} if (!env.QUIET) console.log(line); };
 
@@ -100,7 +102,11 @@ function createApp({ stripe, rcon = null, env = process.env, dataDir = path.join
     const session = event.data.object;
     if (session.payment_status !== "paid") return res.json({ received: true, note: "not paid yet" });
 
-    if (store.orders[session.id]) { log(`order ${session.id} replay ignored`); return res.json({ received: true }); }
+    if (store.orders[session.id]) {
+      log(`order ${session.id} replay ignored`);
+      try { await store.flushRemote(); } catch (err) { log(`cloud save failed: ${err.message}`); return res.status(500).send("Could not save yet, retry"); }
+      return res.json({ received: true });
+    }
     try {
       let player, ids, commands;
       const snap = store.checkouts[session.id];
@@ -121,6 +127,8 @@ function createApp({ stripe, rcon = null, env = process.env, dataDir = path.join
       store.saveOrders();
       log(`ORDER UNBUILDABLE ${session.id}: ${err.message}`);
     }
+    // Don't tell Stripe "got it" until the order is safely stored. If the cloud copy fails, Stripe retries the webhook.
+    try { await store.flushRemote(); } catch (err) { log(`cloud save failed: ${err.message}`); return res.status(500).send("Could not save yet, retry"); }
     res.json({ received: true });
   });
 
@@ -242,7 +250,7 @@ function createApp({ stripe, rcon = null, env = process.env, dataDir = path.join
     const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
     if (w < 16 || h < 16 || w > 256 || h > 256) throw new ValidationError("Icon must be between 16x16 and 256x256 pixels.");
     const name = crypto.randomBytes(8).toString("hex") + ".png";
-    fs.writeFileSync(path.join(store.uploadsDir, name), b);
+    store.saveUpload(name, b);
     return { icon: `uploads/${name}` };
   }));
 
@@ -280,13 +288,29 @@ if (require.main === module) {
   const rconOn = !!(e.RCON_HOST && e.RCON_PASSWORD);
   if (e.PLUGIN_KEY && e.PLUGIN_KEY.length < 24) problems.push("PLUGIN_KEY must be at least 24 characters");
   if (!rconOn && !e.PLUGIN_KEY) problems.push("Set RCON_HOST + RCON_PASSWORD and/or PLUGIN_KEY so orders can reach Minecraft");
+  if (!!e.SUPABASE_URL !== !!e.SUPABASE_SECRET_KEY) problems.push("Set both SUPABASE_URL and SUPABASE_SECRET_KEY (or neither)");
+  if (e.SUPABASE_URL && !e.SESSION_SECRET) problems.push("SESSION_SECRET is required with Supabase (keeps your admin login working after restarts)");
   if (problems.length) { console.error("Cannot start:\n - " + problems.join("\n - ")); process.exit(1); }
 
-  const stripe = require("stripe")(e.STRIPE_SECRET_KEY);
-  const app = createApp({ stripe, rcon: rconOn ? makeRconRunner(e) : null, dataDir: path.resolve(e.DATA_DIR || path.join(ROOT, "data")) });
-  setInterval(() => app.processPending().catch((err) => console.error("retry loop:", err.message)), 30_000).unref();
-  const port = Number(e.PORT || 3000);
-  app.listen(port, () => console.log(`Store running on port ${port}  |  admin: /admin  |  delivery: ${[rconOn && "RCON", e.PLUGIN_KEY && "plugin"].filter(Boolean).join(" + ")}`));
+  (async () => {
+    const dataDir = path.resolve(e.DATA_DIR || path.join(ROOT, "data"));
+    const remote = e.SUPABASE_URL ? new SupabaseKV({ url: e.SUPABASE_URL, key: e.SUPABASE_SECRET_KEY }) : null;
+    if (remote) {
+      // Load the saved shop/orders from the cloud BEFORE starting. If we can't, refuse to start rather than risk overwriting them.
+      const n = await restoreFromRemote(remote, dataDir);
+      console.log(n ? `Loaded ${n} saved items from Supabase` : "Supabase is empty, starting with the default shop");
+    }
+    const stripe = require("stripe")(e.STRIPE_SECRET_KEY);
+    const app = createApp({ stripe, rcon: rconOn ? makeRconRunner(e) : null, dataDir, remote });
+    await app.store.flushRemote();
+    setInterval(() => {
+      app.processPending().catch((err) => console.error("retry loop:", err.message));
+      app.store.flushRemote().catch((err) => console.error("cloud save:", err.message));
+    }, 30_000).unref();
+    if (remote) setInterval(() => remote.ping().catch((err) => console.error("supabase ping:", err.message)), 12 * 3600_000).unref();
+    const port = Number(e.PORT || 3000);
+    app.listen(port, () => console.log(`Store running on port ${port}  |  admin: /admin  |  delivery: ${[rconOn && "RCON", e.PLUGIN_KEY && "plugin"].filter(Boolean).join(" + ")}${remote ? "  |  saved to Supabase" : ""}`));
+  })().catch((err) => { console.error("Cannot start: " + err.message); process.exit(1); });
 }
 
 module.exports = { createApp, makeRconRunner };

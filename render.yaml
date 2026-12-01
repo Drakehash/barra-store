@@ -1,18 +1,12 @@
-# One-click deploy on Render: New + > Blueprint > pick this repo.
-# The disk keeps your prices, items and orders safe between restarts, so a paid plan with a disk is required.
+# Free deploy on Render: New + > Blueprint > pick this repo.
+# Free plan has no disk, so prices, items and orders are saved to a free Supabase database instead (see README).
 services:
   - type: web
     name: barra-store
     runtime: docker
-    plan: starter
+    plan: free
     healthCheckPath: /api/catalog
-    disk:
-      name: store-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
-      - key: DATA_DIR
-        value: /data
       - key: TRUST_PROXY
         value: "1"
       - key: SESSION_SECRET
@@ -26,4 +20,8 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: PLUGIN_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
         sync: false

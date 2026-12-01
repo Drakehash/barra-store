@@ -1,0 +1,29 @@
+# One-click deploy on Render: New + > Blueprint > pick this repo.
+# The disk keeps your prices, items and orders safe between restarts, so a paid plan with a disk is required.
+services:
+  - type: web
+    name: barra-store
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/catalog
+    disk:
+      name: store-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: SITE_URL            # your final https address, e.g. https://barra-store.onrender.com
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: PLUGIN_KEY
+        sync: false

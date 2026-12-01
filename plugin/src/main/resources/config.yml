@@ -1,0 +1,19 @@
+# BarraStoreLink: collects paid orders from your web store and runs their commands.
+
+# Your store website. Must be https:// (plain http only works for localhost testing).
+site-url: "https://your-store.example.com"
+
+# The secret you set as PLUGIN_KEY on the website. At least 24 characters. Keep it private!
+key: "paste-your-PLUGIN_KEY-here"
+
+# How often to check for new orders (seconds, 5-300).
+poll-seconds: 10
+
+# SAFETY: only commands that start with one of these are ever run. Even if someone
+# broke into the website, they could not make this plugin run "op" or "stop".
+allowed-commands:
+  - "lp user "
+
+# If true, orders for players who have never joined are held back and retried
+# (LuckPerms can't find players it has never seen). Recommended.
+require-player-joined: true

@@ -1,0 +1,433 @@
+{
+  "brand": "BarraPVP",
+  "currency": "usd",
+  "categories": [
+    {
+      "id": "bundle",
+      "name": "Bundles"
+    },
+    {
+      "id": "kill",
+      "name": "Kill Effects"
+    },
+    {
+      "id": "trail",
+      "name": "Trails"
+    },
+    {
+      "id": "tag",
+      "name": "Chat Tags"
+    },
+    {
+      "id": "name",
+      "name": "Name Styles"
+    },
+    {
+      "id": "weapon",
+      "name": "Weapon Skins"
+    },
+    {
+      "id": "armor",
+      "name": "Armour Skins"
+    }
+  ],
+  "items": [
+    {
+      "id": "lightning_strike",
+      "name": "Lightning Strike",
+      "category": "kill",
+      "price": 3.99,
+      "rarity": "rare",
+      "description": "A harmless bolt of lightning marks every kill.",
+      "icon": "icons/lightning_strike.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.lightning_strike true"
+      ]
+    },
+    {
+      "id": "crimson_burst",
+      "name": "Crimson Burst",
+      "category": "kill",
+      "price": 2.99,
+      "rarity": "uncommon",
+      "description": "Your victim explodes into a cloud of red dust.",
+      "icon": "icons/crimson_burst.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.crimson_burst true"
+      ]
+    },
+    {
+      "id": "firework_finale",
+      "name": "Firework Finale",
+      "category": "kill",
+      "price": 3.99,
+      "rarity": "rare",
+      "description": "Colourful fireworks pop over every fallen enemy.",
+      "icon": "icons/firework_finale.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.firework_finale true"
+      ]
+    },
+    {
+      "id": "soul_harvest",
+      "name": "Soul Harvest",
+      "category": "kill",
+      "price": 4.99,
+      "rarity": "epic",
+      "description": "Souls rise from your victims and drift away.",
+      "icon": "icons/soul_harvest.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.soul_harvest true"
+      ]
+    },
+    {
+      "id": "void_implosion",
+      "name": "Void Implosion",
+      "category": "kill",
+      "price": 6.99,
+      "rarity": "legendary",
+      "description": "A swirl of void energy collapses on each kill.",
+      "icon": "icons/void_implosion.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.void_implosion true"
+      ]
+    },
+    {
+      "id": "flame_trail",
+      "name": "Flame Trail",
+      "category": "trail",
+      "price": 2.99,
+      "rarity": "uncommon",
+      "description": "Leave a trail of fire sparks behind you.",
+      "icon": "icons/flame_trail.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.flame_trail true"
+      ]
+    },
+    {
+      "id": "heart_trail",
+      "name": "Heart Trail",
+      "category": "trail",
+      "price": 1.99,
+      "rarity": "common",
+      "description": "Little hearts follow every step.",
+      "icon": "icons/heart_trail.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.heart_trail true"
+      ]
+    },
+    {
+      "id": "enchant_glyphs",
+      "name": "Enchant Glyphs",
+      "category": "trail",
+      "price": 2.99,
+      "rarity": "uncommon",
+      "description": "Ancient glyphs swirl around your feet.",
+      "icon": "icons/enchant_glyphs.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.enchant_glyphs true"
+      ]
+    },
+    {
+      "id": "arrow_comet",
+      "name": "Arrow Comet",
+      "category": "trail",
+      "price": 3.99,
+      "rarity": "rare",
+      "description": "Your arrows streak through the air like comets.",
+      "icon": "icons/arrow_comet.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.arrow_comet true"
+      ]
+    },
+    {
+      "id": "ender_warp",
+      "name": "Ender Warp",
+      "category": "trail",
+      "price": 5.99,
+      "rarity": "epic",
+      "description": "Purple portal particles trail behind you.",
+      "icon": "icons/ender_warp.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.ender_warp true"
+      ]
+    },
+    {
+      "id": "rainbow_dust",
+      "name": "Rainbow Dust",
+      "category": "trail",
+      "price": 4.99,
+      "rarity": "epic",
+      "description": "A shimmering rainbow follows you everywhere.",
+      "icon": "icons/rainbow_dust.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.rainbow_dust true"
+      ]
+    },
+    {
+      "id": "tag_gg",
+      "name": "[GG] Tag",
+      "category": "tag",
+      "price": 0.99,
+      "rarity": "common",
+      "description": "Show good sportsmanship next to your name.",
+      "icon": "icons/tag_gg.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.tag_gg true"
+      ]
+    },
+    {
+      "id": "tag_barracuda",
+      "name": "[Barracuda] Tag",
+      "category": "tag",
+      "price": 1.99,
+      "rarity": "common",
+      "description": "The server's own fish, right in chat.",
+      "icon": "icons/tag_barracuda.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.tag_barracuda true"
+      ]
+    },
+    {
+      "id": "tag_reaper",
+      "name": "[Reaper] Tag",
+      "category": "tag",
+      "price": 2.99,
+      "rarity": "uncommon",
+      "description": "For players who never leave survivors.",
+      "icon": "icons/tag_reaper.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.tag_reaper true"
+      ]
+    },
+    {
+      "id": "tag_sweat",
+      "name": "[Sweat] Tag",
+      "category": "tag",
+      "price": 2.99,
+      "rarity": "uncommon",
+      "description": "Proudly try-hard.",
+      "icon": "icons/tag_sweat.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.tag_sweat true"
+      ]
+    },
+    {
+      "id": "tag_legend",
+      "name": "[Legend] Tag",
+      "category": "tag",
+      "price": 4.99,
+      "rarity": "epic",
+      "description": "A golden tag that stands out in every chat.",
+      "icon": "icons/tag_legend.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.tag_legend true"
+      ]
+    },
+    {
+      "id": "name_aqua",
+      "name": "Aqua Gradient Name",
+      "category": "name",
+      "price": 2.99,
+      "rarity": "uncommon",
+      "description": "Your name fades from aqua to blue.",
+      "icon": "icons/name_aqua.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.name_aqua true"
+      ]
+    },
+    {
+      "id": "name_sunset",
+      "name": "Sunset Gradient Name",
+      "category": "name",
+      "price": 3.99,
+      "rarity": "rare",
+      "description": "Orange to pink, like a Barra sunset.",
+      "icon": "icons/name_sunset.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.name_sunset true"
+      ]
+    },
+    {
+      "id": "name_gold",
+      "name": "Gold Shimmer Name",
+      "category": "name",
+      "price": 4.99,
+      "rarity": "epic",
+      "description": "A shining gold name in chat and tab.",
+      "icon": "icons/name_gold.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.name_gold true"
+      ]
+    },
+    {
+      "id": "name_rainbow",
+      "name": "Rainbow Name",
+      "category": "name",
+      "price": 5.99,
+      "rarity": "epic",
+      "description": "Every letter a different colour.",
+      "icon": "icons/name_rainbow.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.name_rainbow true"
+      ]
+    },
+    {
+      "id": "sword_frostbite",
+      "name": "Frostbite Sword",
+      "category": "weapon",
+      "price": 3.99,
+      "rarity": "rare",
+      "description": "Icy blue skin for your sword. Cosmetic only.",
+      "icon": "icons/sword_frostbite.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.sword_frostbite true"
+      ]
+    },
+    {
+      "id": "sword_inferno",
+      "name": "Inferno Blade",
+      "category": "weapon",
+      "price": 3.99,
+      "rarity": "rare",
+      "description": "Molten red and orange blade skin.",
+      "icon": "icons/sword_inferno.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.sword_inferno true"
+      ]
+    },
+    {
+      "id": "sword_void",
+      "name": "Void Edge",
+      "category": "weapon",
+      "price": 5.99,
+      "rarity": "epic",
+      "description": "A dark blade crackling with purple energy.",
+      "icon": "icons/sword_void.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.sword_void true"
+      ]
+    },
+    {
+      "id": "sword_dragon",
+      "name": "Golden Dragon Blade",
+      "category": "weapon",
+      "price": 7.99,
+      "rarity": "legendary",
+      "description": "Our rarest weapon skin. Pure gold.",
+      "icon": "icons/sword_dragon.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.sword_dragon true"
+      ]
+    },
+    {
+      "id": "armor_aqua",
+      "name": "Aqua Plate",
+      "category": "armor",
+      "price": 5.99,
+      "rarity": "rare",
+      "description": "Ocean-blue armour skin. Cosmetic only.",
+      "icon": "icons/armor_aqua.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.armor_aqua true"
+      ]
+    },
+    {
+      "id": "armor_crimson",
+      "name": "Crimson Guard",
+      "category": "armor",
+      "price": 5.99,
+      "rarity": "rare",
+      "description": "Blood-red plate armour skin.",
+      "icon": "icons/armor_crimson.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.armor_crimson true"
+      ]
+    },
+    {
+      "id": "armor_obsidian",
+      "name": "Obsidian Plate",
+      "category": "armor",
+      "price": 6.99,
+      "rarity": "epic",
+      "description": "Dark purple armour that glows faintly.",
+      "icon": "icons/armor_obsidian.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.armor_obsidian true"
+      ]
+    },
+    {
+      "id": "armor_royal",
+      "name": "Royal Gold",
+      "category": "armor",
+      "price": 9.99,
+      "rarity": "legendary",
+      "description": "A full gold armour skin fit for a king.",
+      "icon": "icons/armor_royal.png",
+      "enabled": true,
+      "commands": [
+        "lp user {player} permission set barracosmetics.armor_royal true"
+      ]
+    },
+    {
+      "id": "bundle_starter",
+      "name": "Starter Bundle",
+      "category": "bundle",
+      "price": 6.99,
+      "rarity": "rare",
+      "description": "Lightning Strike, Flame Trail and the [Barracuda] tag.",
+      "icon": "icons/bundle_starter.png",
+      "enabled": true,
+      "includes": [
+        "lightning_strike",
+        "flame_trail",
+        "tag_barracuda"
+      ],
+      "commands": []
+    },
+    {
+      "id": "bundle_legend",
+      "name": "Legend Bundle",
+      "category": "bundle",
+      "price": 19.99,
+      "rarity": "legendary",
+      "description": "Void Implosion, Ender Warp, [Legend] tag and the Golden Dragon Blade.",
+      "icon": "icons/bundle_legend.png",
+      "enabled": true,
+      "includes": [
+        "void_implosion",
+        "ender_warp",
+        "tag_legend",
+        "sword_dragon"
+      ],
+      "commands": []
+    }
+  ]
+}

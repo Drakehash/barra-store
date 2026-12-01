@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Store Admin</title>
+<link rel="icon" href="favicon.png">
+<style>
+:root{--bg:#0b0d1a;--bg2:#10142a;--panel:#151a30;--panel2:#1b2140;--line:#2a3358;--text:#e8ecf8;--muted:#8e98b8;--gold:#ecb22c;--gold2:#ffe27a;--blue:#3a78e8;--red:#ff5c6c;--green:#55e07a;
+ --common:#cfd6e4;--uncommon:#55e07a;--rare:#5aa0ff;--epic:#b46cff;--legendary:#ffb030}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+img{image-rendering:pixelated}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;background:#0d1124;color:var(--text);border:2px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 18px}
+.btn{background:var(--blue);color:#fff;border:0;border-bottom:3px solid #204a9a;border-radius:8px;padding:9px 16px;font-weight:600}
+.btn:hover{filter:brightness(1.1)} .btn.gold{background:var(--gold);color:#1a1204;border-color:#a8741a}
+.btn.ghost{background:var(--panel2);border:2px solid var(--line);color:var(--text)} .btn.red{background:var(--red);border-color:#a02a38}
+.btn.sm{padding:5px 10px;font-size:13px;border-bottom-width:2px} .btn[disabled]{opacity:.5;cursor:default}
+header{background:var(--panel);border-bottom:2px solid var(--line);position:sticky;top:0;z-index:5}
+.bar{display:flex;align-items:center;gap:14px;height:60px}
+.bar img{width:36px;height:36px} .bar b{color:var(--gold2)} .sp{flex:1}
+.tabs{display:flex;gap:6px}
+.tab{background:none;border:0;color:var(--muted);padding:8px 14px;border-radius:8px;font-weight:600}
+.tab[aria-selected=true]{background:var(--panel2);color:var(--text)}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:18px;margin:20px 0}
+.login{max-width:380px;margin:12vh auto}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:0 0 auto} .row .grow{flex:1;min-width:140px}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);text-align:left;padding:8px;border-bottom:2px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+td img{width:36px;height:36px;display:block}
+.nm b{display:block} .nm small{color:var(--muted)}
+.rar{font-size:11px;font-weight:700;text-transform:uppercase;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
+.price{width:96px;padding:6px 8px}
+.ok{color:var(--green);font-size:12px;margin-left:6px;opacity:0;transition:.3s} .ok.on{opacity:1}
+.off{opacity:.45}
+.badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px}
+.b-delivered{background:#12301c;color:#aef2c0}.b-pending{background:#33300f;color:#f5e08a}.b-failed{background:#3a1820;color:#ffb0bb}
+.err{background:#3a1820;border:2px solid #7a2a38;color:#ffc6cf;border-radius:8px;padding:9px 12px;margin:10px 0}
+.good{background:#12301c;border:2px solid #2c7a45;color:#aef2c0;border-radius:8px;padding:9px 12px;margin:10px 0}
+.muted{color:var(--muted)}
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(3,4,10,.7);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px;z-index:20}
+.scrim.on{display:flex}
+.modal{background:var(--bg2);border:3px solid var(--gold);border-radius:14px;width:min(640px,100%);padding:20px}
+.modal h2{margin:0 0 4px;color:var(--gold2)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px} @media(max-width:560px){.cols{grid-template-columns:1fr}}
+.icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;max-height:190px;overflow:auto;padding:8px;background:#0d1124;border:2px solid var(--line);border-radius:8px}
+.icons button{background:var(--panel);border:2px solid transparent;border-radius:8px;padding:4px}
+.icons button img{width:100%;display:block}
+.icons button[aria-pressed=true]{border-color:var(--gold);background:var(--panel2)}
+.checks{max-height:200px;overflow:auto;padding:8px;background:#0d1124;border:2px solid var(--line);border-radius:8px}
+.checks label{display:flex;gap:8px;align-items:center;margin:2px 0;color:var(--text);font-size:14px}
+.checks input{width:auto}
+.hide{display:none!important}
+code{background:#0d1124;padding:1px 6px;border-radius:5px;font-size:13px}
+ol,ul{padding-left:20px} li{margin:4px 0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const h = (tag, props = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) e.append(kid.nodeType ? kid : document.createTextNode(kid));
+    return e;
+  };
+  const money = (n) => "$" + Number(n).toFixed(2);
+  const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+
+  async function api(method, path, body, raw) {
+    const opts = { method, headers: { "X-Requested-With": "barra-admin" }, credentials: "same-origin" };
+    if (raw) { opts.body = raw; opts.headers["Content-Type"] = "image/png"; }
+    else if (body !== undefined) { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
+    const r = await fetch("/admin/api" + path, opts);
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && path !== "/login") { state.authed = false; render(); throw new Error("Please log in again."); }
+    if (!r.ok) throw new Error(data.error || "Something went wrong.");
+    return data;
+  }
+
+  const state = { authed: false, tab: "items", cat: "all", q: "", data: null, orders: [], status: null, lib: null, timer: null };
+  const root = $("#app");
+
+  /* ---------------------------------------------------------------- login */
+  function loginView() {
+    const err = h("div", { class: "err hide" });
+    const pw = h("input", { type: "password", placeholder: "Admin password", autocomplete: "current-password", autofocus: true });
+    const go = async () => {
+      try { await api("POST", "/login", { password: pw.value }); state.authed = true; await load(); render(); }
+      catch (e) { err.textContent = e.message; err.classList.remove("hide"); }
+    };
+    pw.addEventListener("keydown", (e) => e.key === "Enter" && go());
+    return h("div", { class: "wrap login" }, h("div", { class: "card" },
+      h("h2", { style: "margin-top:0;color:var(--gold2)" }, "Store admin"),
+      h("p", { class: "muted" }, "Log in to change prices, add cosmetics and check orders."), pw, err,
+      h("div", { style: "margin-top:14px" }, h("button", { class: "btn gold", onclick: go }, "Log in"))));
+  }
+
+  /* ---------------------------------------------------------------- data */
+  async function load() {
+    state.data = await api("GET", "/catalog");
+    state.status = await api("GET", "/status");
+    if (!state.lib) { try { state.lib = await (await fetch("icons/lib/index.json")).json(); } catch { state.lib = { shapes: [], palettes: [] }; } }
+  }
+  async function loadOrders() { state.orders = (await api("GET", "/orders")).orders; }
+
+  /* ---------------------------------------------------------------- items tab */
+  function itemsView() {
+    const d = state.data; const q = state.q.trim().toLowerCase();
+    const order = d.categories.map((c) => c.id);
+    const items = d.items.filter((i) => (state.cat === "all" || i.category === state.cat) && (!q || i.name.toLowerCase().includes(q) || i.id.includes(q)))
+      .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category));
+    const catName = (id) => d.categories.find((c) => c.id === id)?.name || id;
+
+    const rows = items.map((it) => {
+      const ok = h("span", { class: "ok" }, "Saved");
+      const price = h("input", { class: "price", type: "number", step: "0.01", min: "0.5", max: "500", value: it.price.toFixed(2) });
+      const save = async () => {
+        if (Number(price.value) === it.price) return;
+        try { const u = await api("PUT", "/items/" + it.id, { price: Number(price.value) }); Object.assign(it, u); price.value = u.price.toFixed(2); ok.classList.add("on"); setTimeout(() => ok.classList.remove("on"), 1400); }
+        catch (e) { alert(e.message); price.value = it.price.toFixed(2); }
+      };
+      price.addEventListener("change", save);
+      price.addEventListener("keydown", (e) => e.key === "Enter" && price.blur());
+      const toggle = h("input", { type: "checkbox", checked: it.enabled, style: "width:auto", title: "Show in store" });
+      toggle.addEventListener("change", async () => {
+        try { const u = await api("PUT", "/items/" + it.id, { enabled: toggle.checked }); Object.assign(it, u); render(); }
+        catch (e) { alert(e.message); toggle.checked = it.enabled; }
+      });
+      return h("tr", { class: it.enabled ? "" : "off" },
+        h("td", {}, h("img", { src: it.icon, alt: "" })),
+        h("td", { class: "nm" }, h("b", {}, it.name), h("small", {}, it.id + (it.includes ? "  ·  bundle of " + it.includes.length : ""))),
+        h("td", {}, catName(it.category)),
+        h("td", {}, h("span", { class: "rar", style: `color:var(--${it.rarity})` }, it.rarity)),
+        h("td", {}, price, ok),
+        h("td", {}, toggle),
+        h("td", {}, h("button", { class: "btn ghost sm", onclick: () => itemModal(it) }, "Edit")));
+    });
+
+    const cat = h("select", { style: "width:auto", onchange: (e) => { state.cat = e.target.value; render(); } },
+      h("option", { value: "all" }, "All categories"), d.categories.map((c) => h("option", { value: c.id, selected: state.cat === c.id }, c.name)));
+    const search = h("input", { class: "grow", placeholder: "Search...", value: state.q, "aria-label": "Search" });
+    search.addEventListener("input", (e) => { state.q = e.target.value; const pos = e.target.selectionStart; render(); const s = $("input[aria-label=Search]"); s.focus(); s.setSelectionRange(pos, pos); });
+
+    return h("div", {},
+      h("div", { class: "row card", style: "margin-bottom:0" }, h("button", { class: "btn gold", onclick: () => itemModal(null) }, "+ Add item"), cat, search,
+        h("span", { class: "muted" }, items.length + " items")),
+      h("div", { class: "card", style: "overflow:auto" },
+        h("p", { class: "muted", style: "margin-top:0" }, "Change a price right in the table. It's saved when you click away. Untick the box to hide an item from the store."),
+        h("table", {}, h("thead", {}, h("tr", {}, ["", "Item", "Category", "Rarity", "Price (USD)", "In store", ""].map((t) => h("th", {}, t)))), h("tbody", {}, rows))));
+  }
+
+  /* ---------------------------------------------------------------- add / edit modal */
+  function itemModal(it) {
+    const d = state.data; const isNew = !it;
+    const f = it ? structuredClone(it) : { id: "", name: "", category: d.categories.find((c) => c.id !== "bundle")?.id || "kill", price: 2.99, rarity: "common", description: "", icon: "", enabled: true, commands: [], includes: [] };
+    let cmdTouched = !isNew; let idTouched = !isNew;
+    const err = h("div", { class: "err hide" });
+
+    const name = h("input", { value: f.name, maxlength: 40, placeholder: "e.g. Acid Rain" });
+    const id = h("input", { value: f.id, maxlength: 40, placeholder: "acid_rain", disabled: !isNew });
+    const category = h("select", {}, d.categories.map((c) => h("option", { value: c.id, selected: f.category === c.id }, c.name)));
+    const price = h("input", { type: "number", step: "0.01", min: "0.5", max: "500", value: f.price });
+    const rarity = h("select", {}, ["common", "uncommon", "rare", "epic", "legendary"].map((r) => h("option", { value: r, selected: f.rarity === r }, r)));
+    const desc = h("input", { value: f.description, maxlength: 200, placeholder: "One short sentence players will see" });
+    const enabled = h("input", { type: "checkbox", checked: f.enabled, style: "width:auto" });
+    const cmds = h("textarea", { rows: 3, placeholder: "lp user {player} permission set barracosmetics.my_item true" });
+    cmds.value = (f.commands || []).join("\n");
+    const defaultCmd = () => `lp user {player} permission set barracosmetics.${id.value || "my_item"} true`;
+    if (isNew) cmds.value = defaultCmd();
+    cmds.addEventListener("input", () => { cmdTouched = true; });
+    name.addEventListener("input", () => { if (!idTouched) { id.value = slug(name.value); if (!cmdTouched) cmds.value = defaultCmd(); } });
+    id.addEventListener("input", () => { idTouched = true; if (!cmdTouched) cmds.value = defaultCmd(); });
+
+    // icon picker
+    const iconGrid = h("div", { class: "icons" });
+    const shapeSel = h("select", { style: "width:auto" }, h("option", { value: "all" }, "All shapes"), (state.lib.shapes || []).map((s) => h("option", { value: s }, s)));
+    const preview = h("img", { alt: "", style: "width:56px;height:56px;border-radius:8px;background:#0d1124;border:2px solid var(--line)" });
+    const paintIcons = () => {
+      iconGrid.textContent = "";
+      const list = [];
+      for (const s of state.lib.shapes || []) if (shapeSel.value === "all" || shapeSel.value === s) for (const p of state.lib.palettes) list.push(`icons/lib/${s}_${p}.png`);
+      if (f.icon && !list.includes(f.icon)) list.unshift(f.icon);
+      for (const src of list) iconGrid.append(h("button", { type: "button", "aria-pressed": String(f.icon === src), onclick: () => { f.icon = src; paintIcons(); } }, h("img", { src, alt: "" })));
+      if (f.icon) preview.src = f.icon; else preview.removeAttribute("src");
+    };
+    shapeSel.addEventListener("change", paintIcons);
+    const file = h("input", { type: "file", accept: "image/png", class: "hide" });
+    file.addEventListener("change", async () => {
+      if (!file.files[0]) return;
+      try { const buf = await file.files[0].arrayBuffer(); const r = await api("POST", "/upload", undefined, buf); f.icon = r.icon; paintIcons(); }
+      catch (e) { showErr(e.message); }
+      file.value = "";
+    });
+    paintIcons();
+
+    // bundle picker
+    const checks = h("div", { class: "checks" });
+    const paintChecks = () => {
+      checks.textContent = "";
+      for (const x of d.items.filter((i) => i.category !== "bundle" && i.id !== f.id)) {
+        const cb = h("input", { type: "checkbox", checked: f.includes.includes(x.id) });
+        cb.addEventListener("change", () => { f.includes = cb.checked ? [...f.includes, x.id] : f.includes.filter((y) => y !== x.id); });
+        checks.append(h("label", {}, cb, x.name, h("span", { class: "muted" }, " " + money(x.price))));
+      }
+    };
+    paintChecks();
+    const cmdBox = h("div", {}, h("label", {}, "Commands run on the Minecraft server when bought (one per line, use {player})"), cmds,
+      h("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, "Allowed starts: " + d.allowedPrefixes.map((p) => p.trim()).join(", ")));
+    const bundleBox = h("div", {}, h("label", {}, "Items in this bundle (pick 2 or more)"), checks);
+    const syncCat = () => { const b = category.value === "bundle"; cmdBox.classList.toggle("hide", b); bundleBox.classList.toggle("hide", !b); };
+    category.addEventListener("change", syncCat); syncCat();
+
+    function showErr(m) { err.textContent = m; err.classList.remove("hide"); err.scrollIntoView({ block: "nearest" }); }
+    const close = () => { scrim.remove(); };
+    const save = h("button", { class: "btn gold", onclick: async () => {
+      const body = { name: name.value, category: category.value, price: Number(price.value), rarity: rarity.value, description: desc.value, icon: f.icon, enabled: enabled.checked,
+        commands: cmds.value.split("\n").map((s) => s.trim()).filter(Boolean), includes: f.includes };
+      if (isNew) body.id = id.value;
+      try {
+        const saved = isNew ? await api("POST", "/items", body) : await api("PUT", "/items/" + it.id, body);
+        if (isNew) d.items.push(saved); else Object.assign(it, saved);
+        close(); render();
+      } catch (e) { showErr(e.message); }
+    } }, isNew ? "Add to store" : "Save changes");
+    const del = isNew ? null : h("button", { class: "btn red", onclick: async () => {
+      if (!confirm(`Delete "${it.name}"? Players who already bought it keep it. This can't be undone.`)) return;
+      try { await api("DELETE", "/items/" + it.id); d.items = d.items.filter((x) => x.id !== it.id); close(); render(); } catch (e) { showErr(e.message); }
+    } }, "Delete");
+
+    const scrim = h("div", { class: "scrim on", onclick: (e) => e.target === scrim && close() },
+      h("div", { class: "modal", role: "dialog", "aria-modal": "true" },
+        h("h2", {}, isNew ? "Add an item" : "Edit item"), err,
+        h("div", { class: "cols" }, h("div", {}, h("label", {}, "Name"), name), h("div", {}, h("label", {}, "ID (never changes)"), id)),
+        h("div", { class: "cols" }, h("div", {}, h("label", {}, "Category"), category), h("div", {}, h("label", {}, "Rarity"), rarity)),
+        h("div", { class: "cols" }, h("div", {}, h("label", {}, "Price (USD)"), price), h("div", {}, h("label", {}, "Short description"), desc)),
+        h("label", {}, "Icon"),
+        h("div", { class: "row", style: "margin-bottom:8px" }, preview, shapeSel, h("button", { type: "button", class: "btn ghost sm", onclick: () => file.click() }, "Upload your own PNG"), file),
+        iconGrid, cmdBox, bundleBox,
+        h("label", { style: "display:flex;gap:8px;align-items:center;color:var(--text)" }, enabled, "Show in the store"),
+        h("div", { class: "row", style: "margin-top:18px" }, save, h("button", { class: "btn ghost", onclick: close }, "Cancel"), h("span", { class: "grow" }), del)));
+    document.body.append(scrim);
+    name.focus();
+  }
+
+  /* ---------------------------------------------------------------- orders tab */
+  function ordersView() {
+    const rows = state.orders.map((o) => {
+      const retry = o.status !== "delivered" ? h("button", { class: "btn ghost sm", onclick: async () => { try { await api("POST", `/orders/${o.id}/retry`); await loadOrders(); render(); } catch (e) { alert(e.message); } } }, "Retry now") : null;
+      return h("tr", {},
+        h("td", {}, new Date(o.createdAt).toLocaleString()),
+        h("td", {}, h("b", {}, o.player)),
+        h("td", {}, (o.items || []).join(", ") || "-"),
+        h("td", {}, h("span", { class: "badge b-" + o.status }, o.status)),
+        h("td", { class: "muted", style: "max-width:260px" }, o.status === "delivered" ? "" : (o.attempts ? `try ${o.attempts}: ` : "") + (o.lastError || "waiting for delivery")),
+        h("td", {}, retry));
+    });
+    return h("div", { class: "card", style: "overflow:auto" },
+      h("div", { class: "row" }, h("h3", { style: "margin:0" }, "Recent orders"), h("span", { class: "grow" }), h("button", { class: "btn ghost sm", onclick: async () => { await loadOrders(); render(); } }, "Refresh")),
+      h("p", { class: "muted" }, "Pending orders are retried automatically (new players only get their items after they've joined the server once)."),
+      rows.length ? h("table", {}, h("thead", {}, h("tr", {}, ["When", "Player", "Items", "Status", "Details", ""].map((t) => h("th", {}, t)))), h("tbody", {}, rows)) : h("p", { class: "muted" }, "No orders yet."));
+  }
+
+  /* ---------------------------------------------------------------- setup tab */
+  function setupView() {
+    const s = state.status;
+    const line = (ok, label, hint) => h("li", {}, (ok ? "OK  " : "NOT SET  "), h("b", {}, label), hint ? h("span", { class: "muted" }, "  " + hint) : null);
+    return h("div", {},
+      h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Status"),
+        h("ul", {},
+          line(s.rconConfigured, "RCON delivery", "the site sends commands straight to your server"),
+          line(s.pluginConfigured, "Plugin delivery", "the BarraStoreLink plugin collects orders from the site"),
+          h("li", {}, h("b", {}, s.pending), " orders waiting, ", h("b", {}, s.failed), " failed")),
+        !s.rconConfigured && !s.pluginConfigured ? h("div", { class: "err" }, "Nothing is connected to Minecraft yet, so paid orders can't be delivered.") : null),
+      h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Connect your Minecraft server"),
+        h("p", {}, "Easiest: install the ", h("b", {}, "BarraStoreLink"), " plugin. In its ", h("code", {}, "config.yml"), " set:"),
+        h("ul", {}, h("li", {}, h("code", {}, "site-url: " + s.siteUrl)), h("li", {}, h("code", {}, "key: <your PLUGIN_KEY>"), " (the same long secret you set on the website host)")),
+        h("p", { class: "muted" }, "Only commands starting with ", s.allowedPrefixes.map((p) => h("code", {}, p.trim())), " are ever run. Items that need other commands must be allowed on both the website (ALLOWED_PREFIXES) and the plugin.")),
+      h("div", { class: "card" }, h("h3", { style: "margin-top:0" }, "Links"),
+        h("p", {}, h("a", { href: "/", target: "_blank", style: "color:var(--gold2)" }, "Open the store"))));
+  }
+
+  /* ---------------------------------------------------------------- shell */
+  function render() {
+    for (const m of document.querySelectorAll(".scrim")) m.remove();
+    root.textContent = "";
+    if (!state.authed) { root.append(loginView()); return; }
+    const tab = (id, label) => h("button", { class: "tab", "aria-selected": String(state.tab === id), onclick: async () => {
+      state.tab = id; if (id === "orders") await loadOrders(); if (id === "setup") state.status = await api("GET", "/status"); render(); } }, label);
+    const body = state.tab === "items" ? itemsView() : state.tab === "orders" ? ordersView() : setupView();
+    root.append(h("header", {}, h("div", { class: "wrap bar" }, h("img", { src: "logo.png", alt: "" }), h("b", {}, "Store admin"),
+      h("div", { class: "tabs" }, tab("items", "Items"), tab("orders", "Orders" + (state.status?.pending ? ` (${state.status.pending})` : "")), tab("setup", "Setup")),
+      h("span", { class: "sp" }), h("button", { class: "btn ghost sm", onclick: async () => { try { await api("POST", "/logout"); } catch {} state.authed = false; render(); } }, "Log out"))),
+      h("main", { class: "wrap" }, body));
+  }
+
+  (async () => { try { await api("GET", "/me"); state.authed = true; await load(); } catch { state.authed = false; } render(); })();
+  clearInterval(state.timer);
+  state.timer = setInterval(async () => { if (state.authed && state.tab === "orders" && !document.querySelector(".scrim")) { try { await loadOrders(); render(); } catch {} } }, 15000);
+})();
+</script>
+</body>
+</html>

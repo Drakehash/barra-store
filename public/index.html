@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BarraPVP Cosmetics Store</title>
+<meta name="description" content="Cosmetic kill effects, trails, chat tags and skins for BarraPVP. Cosmetics only, no gameplay advantages.">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0d1a; --bg2:#10142a; --panel:#151a30; --panel2:#1b2140; --line:#2a3358;
+  --text:#e8ecf8; --muted:#8e98b8; --gold:#ecb22c; --gold2:#ffe27a; --blue:#3a78e8; --red:#ff5c6c;
+  --common:#cfd6e4; --uncommon:#55e07a; --rare:#5aa0ff; --epic:#b46cff; --legendary:#ffb030;
+  --pix:"Press Start 2P", ui-monospace, "Courier New", monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1a2150 0,transparent 60%),var(--bg);color:var(--text);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+img{image-rendering:pixelated}
+a{color:var(--gold2)}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(11,13,26,.88);backdrop-filter:blur(8px);border-bottom:2px solid var(--line)}
+.bar{display:flex;align-items:center;gap:16px;height:68px}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
+.brand img{width:44px;height:44px}
+.brand b{font:12px/1.3 var(--pix);color:var(--gold2);letter-spacing:.5px}
+.brand span{display:block;font-size:11px;color:var(--muted);font-family:system-ui;letter-spacing:.4px}
+.spacer{flex:1}
+.cartbtn{position:relative;display:flex;align-items:center;gap:10px;background:var(--gold);color:#1a1204;border:0;border-bottom:4px solid #a8741a;
+  border-radius:6px;padding:10px 16px;font:10px var(--pix)}
+.cartbtn:hover{filter:brightness(1.08)} .cartbtn:active{transform:translateY(2px);border-bottom-width:2px}
+.count{background:#1a1204;color:var(--gold2);border-radius:999px;min-width:22px;height:22px;display:grid;place-items:center;font:9px var(--pix);padding:0 6px}
+
+/* hero */
+.hero{padding:56px 0 26px;text-align:center}
+.hero h1{font:clamp(18px,3.6vw,34px)/1.5 var(--pix);margin:0 0 14px;color:var(--gold2);text-shadow:4px 4px 0 #6b4510}
+.hero p{max-width:640px;margin:0 auto;color:var(--muted);font-size:17px}
+.pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.pill{background:var(--panel);border:2px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px;color:var(--text)}
+
+/* toolbar */
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:22px 0 18px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;flex:1}
+.tab{background:var(--panel);border:2px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 14px;font-size:14px}
+.tab:hover{color:var(--text);border-color:#3b4780}
+.tab[aria-pressed=true]{background:var(--blue);border-color:#7fb0ff;color:#fff}
+.search{background:var(--panel);border:2px solid var(--line);color:var(--text);border-radius:8px;padding:9px 12px;min-width:200px;font:inherit}
+.search:focus,.field input:focus{outline:2px solid var(--gold);outline-offset:1px}
+
+/* grid + cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;padding-bottom:48px}
+.card{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line);border-radius:12px;
+  padding:16px;display:flex;flex-direction:column;transition:transform .15s,border-color .15s,box-shadow .15s}
+.card:hover{transform:translateY(-4px);border-color:var(--rc);box-shadow:0 10px 30px -12px var(--rc)}
+.tile{height:128px;border-radius:8px;display:grid;place-items:center;margin-bottom:12px;
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%),#0d1124;border:2px solid #20274a}
+.tile img{width:96px;height:96px;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
+.card:hover .tile img{animation:bob .9s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.rar{position:absolute;top:12px;left:12px;font:8px var(--pix);padding:6px 8px;border-radius:4px;background:#0d1124;color:var(--rc);border:1px solid var(--rc)}
+.save{position:absolute;top:12px;right:12px;font:8px var(--pix);padding:6px 8px;border-radius:4px;background:var(--red);color:#fff}
+.card h3{margin:0 0 4px;font-size:17px}
+.card p{margin:0 0 14px;color:var(--muted);font-size:14px;flex:1}
+.inc{font-size:12px;color:var(--muted);margin:-8px 0 12px}
+.buy{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.price{font:12px var(--pix);color:var(--gold2)} .price s{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}
+.add{background:var(--blue);color:#fff;border:0;border-bottom:4px solid #204a9a;border-radius:6px;padding:9px 12px;font:9px var(--pix)}
+.add:hover{filter:brightness(1.12)} .add:active{transform:translateY(2px);border-bottom-width:2px}
+.add[disabled]{background:#2a3358;border-color:#1b2140;color:var(--muted);cursor:default}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px}
+
+/* cart drawer */
+.scrim{position:fixed;inset:0;background:rgba(3,4,10,.65);opacity:0;pointer-events:none;transition:.2s;z-index:30}
+.scrim.on{opacity:1;pointer-events:auto}
+aside{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--bg2);border-left:3px solid var(--gold);z-index:40;
+  transform:translateX(105%);transition:transform .22s;display:flex;flex-direction:column}
+aside.on{transform:none}
+aside header{position:static;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;background:var(--panel)}
+aside h2{font:12px var(--pix);margin:0;color:var(--gold2)}
+.x{background:none;border:2px solid var(--line);color:var(--text);border-radius:6px;width:34px;height:34px}
+.lines{flex:1;overflow:auto;padding:14px 18px}
+.line{display:flex;align-items:center;gap:12px;padding:10px;background:var(--panel);border:2px solid var(--line);border-radius:10px;margin-bottom:10px}
+.line img{width:44px;height:44px}
+.line div{flex:1;min-width:0} .line b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.line small{color:var(--muted)}
+.rm{background:none;border:0;color:var(--red);font-size:20px;line-height:1}
+.foot{padding:16px 18px;border-top:2px solid var(--line);background:var(--panel)}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.field input{width:100%;background:#0d1124;color:var(--text);border:2px solid var(--line);border-radius:8px;padding:11px 12px;font:inherit}
+.field input.bad{border-color:var(--red)} .hint{font-size:12px;color:var(--muted);margin:6px 0 12px;min-height:18px}
+.hint.err{color:var(--red)}
+.total{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font:11px var(--pix)}
+.total span:last-child{color:var(--gold2)}
+.pay{width:100%;background:var(--gold);color:#1a1204;border:0;border-bottom:4px solid #a8741a;border-radius:8px;padding:14px;font:10px var(--pix)}
+.pay[disabled]{background:#2a3358;border-color:#1b2140;color:var(--muted);cursor:not-allowed}
+.fine{font-size:11px;color:var(--muted);margin-top:10px;text-align:center}
+.none{text-align:center;color:var(--muted);padding:40px 10px}
+
+/* toast + banner */
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,40px);background:var(--panel2);border:2px solid var(--gold);border-radius:10px;padding:12px 18px;
+  opacity:0;transition:.25s;z-index:60;max-width:92vw;pointer-events:none}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.banner{padding:12px 16px;text-align:center;font-size:15px;border-bottom:2px solid}
+.banner.ok{background:#12301c;border-color:#2c7a45;color:#aef2c0} .banner.no{background:#33221a;border-color:#7a4a2c;color:#f2cfae}
+
+footer{border-top:2px solid var(--line);background:var(--bg2);padding:34px 0 46px;color:var(--muted);font-size:13px}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}
+footer h4{font:10px var(--pix);color:var(--text);margin:0 0 10px}
+footer p{margin:0 0 8px}
+@media (max-width:600px){.hero h1{text-shadow:2px 2px 0 #6b4510}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="banner"></div>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="#"><img src="logo.png" alt=""><div><b>BARRAPVP</b><span>Cosmetics Store</span></div></a>
+    <div class="spacer"></div>
+    <button class="cartbtn" id="openCart" aria-label="Open cart">CART <span class="count" id="count">0</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1>Look legendary.<br>Fight the same.</h1>
+    <p>Kill effects, trails, chat tags and skins for BarraPVP. Every item is 100% cosmetic, so nobody gets an advantage in a fight.</p>
+    <div class="pills"><span class="pill">Instant delivery</span><span class="pill">Cosmetic only</span><span class="pill">Secure checkout by Stripe</span></div>
+  </section>
+
+  <div class="tools">
+    <div class="tabs" id="tabs" role="group" aria-label="Categories"></div>
+    <input class="search" id="q" type="search" placeholder="Search cosmetics..." aria-label="Search cosmetics">
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<footer>
+  <div class="wrap cols">
+    <div><h4>HOW IT WORKS</h4><p>1. Add cosmetics to your cart.</p><p>2. Enter your exact in-game name.</p><p>3. Pay securely. Your items unlock within a minute, no need to rejoin.</p></div>
+    <div><h4>GOOD TO KNOW</h4><p>Cosmetics have no effect on gameplay or stats.</p><p>Your account must have joined the server at least once. Bedrock names start with a dot.</p><p>Purchases are linked to your username. Double-check it before paying!</p></div>
+    <div><h4>LEGAL</h4><p>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</p><p>Refunds: contact us on Discord within 14 days. <!-- TODO: add your Discord invite + refund/terms page --></p></div>
+  </div>
+</footer>
+
+<div class="scrim" id="scrim"></div>
+<aside id="drawer" aria-label="Cart" aria-hidden="true">
+  <header><h2>YOUR CART</h2><button class="x" id="closeCart" aria-label="Close cart">&times;</button></header>
+  <div class="lines" id="lines"></div>
+  <div class="foot">
+    <div class="field">
+      <label for="user">Your in-game username</label>
+      <input id="user" maxlength="17" autocomplete="off" spellcheck="false" placeholder="e.g. CromHaz">
+      <div class="hint" id="hint">Spelling matters. This is where your items go.</div>
+    </div>
+    <div class="total"><span>TOTAL</span><span id="total">$0.00</span></div>
+    <button class="pay" id="pay" disabled>CHECKOUT</button>
+    <div class="fine">You'll pay on Stripe's secure page. We never see your card.</div>
+  </div>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const USER_RE = /^\.?[A-Za-z0-9_]{3,16}$/;
+  const RARITY = {common:"COMMON", uncommon:"UNCOMMON", rare:"RARE", epic:"EPIC", legendary:"LEGENDARY"};
+  let catalog = {categories: [], items: [], currency: "usd"};
+  let cart = [];              // item ids
+  let cat = "all", query = "";
+
+  const store = {
+    get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+    set(k,v){ try { localStorage.setItem(k, v); } catch {} },
+  };
+  const money = (n) => new Intl.NumberFormat("en-US", {style:"currency", currency: (catalog.currency||"usd").toUpperCase()}).format(n);
+  const byId = (id) => catalog.items.find(i => i.id === id);
+
+  function toast(msg){
+    const t = $("toast"); t.textContent = msg; t.classList.add("on");
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+
+  /* ---------- catalog ---------- */
+  async function load(){
+    for (const url of ["/api/catalog", "catalog.public.json"]) {
+      try {
+        const r = await fetch(url, {cache: "no-store"});
+        if (r.ok) { catalog = await r.json(); break; }
+      } catch {}
+    }
+    try { cart = JSON.parse(store.get("barra_cart") || "[]").filter(id => byId(id)); } catch { cart = []; }
+    $("user").value = store.get("barra_user") || "";
+    renderTabs(); renderGrid(); renderCart();
+  }
+
+  function renderTabs(){
+    const wrap = $("tabs"); wrap.textContent = "";
+    for (const c of [{id:"all", name:"All"}, ...catalog.categories]) {
+      const b = document.createElement("button");
+      b.className = "tab"; b.textContent = c.name; b.setAttribute("aria-pressed", String(cat === c.id));
+      b.onclick = () => { cat = c.id; renderTabs(); renderGrid(); };
+      wrap.appendChild(b);
+    }
+  }
+
+  function inBundle(id){ return cart.some(cid => (byId(cid)?.includes || []).includes(id)); }
+
+  function renderGrid(){
+    const g = $("grid"); g.textContent = "";
+    const q = query.trim().toLowerCase();
+    const order = catalog.categories.map(c => c.id);
+    const items = catalog.items.slice().sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category)).filter(i => (cat === "all" || i.category === cat) &&
+      (!q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)));
+    if (!items.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "No cosmetics found."; g.appendChild(e); return; }
+    for (const it of items) {
+      const card = document.createElement("article"); card.className = "card"; card.style.setProperty("--rc", `var(--${it.rarity})`);
+      const owned = cart.includes(it.id) || inBundle(it.id);
+      const tile = document.createElement("div"); tile.className = "tile";
+      const img = document.createElement("img"); img.src = it.icon || `icons/${it.id}.png`; img.alt = ""; tile.appendChild(img);
+      const rar = document.createElement("span"); rar.className = "rar"; rar.textContent = RARITY[it.rarity];
+      card.append(rar);
+      if (it.value) { const s = document.createElement("span"); s.className = "save"; s.textContent = "SAVE " + money(it.value - it.price); card.append(s); }
+      const h = document.createElement("h3"); h.textContent = it.name;
+      const p = document.createElement("p"); p.textContent = it.description;
+      const buy = document.createElement("div"); buy.className = "buy";
+      const price = document.createElement("div"); price.className = "price";
+      if (it.value) { const s = document.createElement("s"); s.textContent = money(it.value); price.appendChild(s); }
+      price.appendChild(document.createTextNode(money(it.price)));
+      const add = document.createElement("button"); add.className = "add";
+      add.textContent = owned ? "IN CART" : "ADD"; add.disabled = owned;
+      add.onclick = () => addToCart(it.id);
+      buy.append(price, add);
+      card.append(tile, h, p, buy);
+      g.appendChild(card);
+    }
+  }
+
+  /* ---------- cart ---------- */
+  function addToCart(id){
+    const it = byId(id); if (!it || cart.includes(id)) return;
+    if (inBundle(id)) { toast(it.name + " is already in a bundle in your cart."); return; }
+    if (it.includes) cart = cart.filter(cid => !it.includes.includes(cid));   // bundle replaces its parts
+    cart.push(id); saveCart(); renderGrid(); renderCart(); toast(it.name + " added to cart");
+  }
+  function removeFromCart(id){ cart = cart.filter(c => c !== id); saveCart(); renderGrid(); renderCart(); }
+  function saveCart(){ store.set("barra_cart", JSON.stringify(cart)); }
+
+  function renderCart(){
+    $("count").textContent = cart.length;
+    const L = $("lines"); L.textContent = "";
+    if (!cart.length) { const n = document.createElement("div"); n.className = "none"; n.textContent = "Your cart is empty. Pick something shiny!"; L.appendChild(n); }
+    let total = 0;
+    for (const id of cart) {
+      const it = byId(id); total += it.price;
+      const row = document.createElement("div"); row.className = "line";
+      const img = document.createElement("img"); img.src = it.icon || `icons/${id}.png`; img.alt = "";
+      const d = document.createElement("div"); const b = document.createElement("b"); b.textContent = it.name;
+      const sm = document.createElement("small"); sm.textContent = money(it.price); d.append(b, sm);
+      const rm = document.createElement("button"); rm.className = "rm"; rm.textContent = "×"; rm.setAttribute("aria-label", "Remove " + it.name);
+      rm.onclick = () => removeFromCart(id);
+      row.append(img, d, rm); L.appendChild(row);
+    }
+    $("total").textContent = money(total);
+    validate();
+  }
+
+  function validate(){
+    const u = $("user").value.trim(), hint = $("hint"), ok = USER_RE.test(u);
+    $("user").classList.toggle("bad", u.length > 0 && !ok);
+    hint.className = "hint" + (u.length > 0 && !ok ? " err" : "");
+    hint.textContent = u.length > 0 && !ok ? "Usernames are 3-16 letters, numbers or _ (Bedrock names start with a dot)." : "Spelling matters. This is where your items go.";
+    $("pay").disabled = !(ok && cart.length);
+  }
+
+  async function checkout(){
+    const username = $("user").value.trim();
+    if (!USER_RE.test(username) || !cart.length) return;
+    store.set("barra_user", username);
+    const btn = $("pay"); btn.disabled = true; btn.textContent = "PLEASE WAIT...";
+    try {
+      const r = await fetch("/api/checkout", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({username, items: cart})});
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !data.url) throw new Error(data.error || "Checkout is unavailable right now.");
+      location.href = data.url;
+    } catch (e) {
+      toast(e.message.includes("fetch") ? "Checkout isn't connected yet (demo mode)." : e.message);
+      btn.textContent = "CHECKOUT"; validate();
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  function drawer(on){ $("drawer").classList.toggle("on", on); $("scrim").classList.toggle("on", on); $("drawer").setAttribute("aria-hidden", String(!on)); if (on) $("user").focus(); }
+  $("openCart").onclick = () => drawer(true);
+  $("closeCart").onclick = () => drawer(false);
+  $("scrim").onclick = () => drawer(false);
+  document.addEventListener("keydown", e => { if (e.key === "Escape") drawer(false); });
+  $("q").oninput = (e) => { query = e.target.value; renderGrid(); };
+  $("user").oninput = validate;
+  $("pay").onclick = checkout;
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("paid")) { cart = []; saveCart(); $("banner").innerHTML = '<div class="banner ok">Payment received! Your cosmetics unlock in the next minute. Enjoy!</div>'; history.replaceState({}, "", location.pathname); }
+  else if (params.get("cancelled")) { $("banner").innerHTML = '<div class="banner no">Checkout cancelled. Your cart is still here.</div>'; history.replaceState({}, "", location.pathname); }
+  load();
+})();
+</script>
+</body>
+</html>

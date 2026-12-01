@@ -1,0 +1,5 @@
+name: BarraStoreLink
+version: ${project.version}
+main: dev.barrapvp.storelink.StoreLinkPlugin
+api-version: '1.20'
+description: Delivers cosmetics bought on your web store to players in-game.

@@ -1,0 +1,13 @@
+{
+  "pack": {
+    "description": "BarraPVP cosmetic skins",
+    "min_format": [
+      75,
+      0
+    ],
+    "max_format": [
+      90,
+      0
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+# BarraSkins configuration
+
+# Optional: send the skins resource pack to players when they join.
+# Leave url empty if you set the pack in Akliz's server.properties instead.
+resource-pack:
+  url: ""
+  # sha1 of BarraSkins-pack.zip (shown in the README / release notes)
+  sha1: ""
+  # true = players who decline are kicked
+  force: false

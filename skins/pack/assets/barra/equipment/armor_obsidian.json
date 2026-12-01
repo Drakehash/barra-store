@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "barra:armor_obsidian"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "barra:armor_obsidian"
+      }
+    ]
+  }
+}

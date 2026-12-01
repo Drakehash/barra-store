@@ -1,0 +1,44 @@
+import json, os, shutil, zipfile, hashlib
+import swords, armor
+
+ROOT = os.path.join(os.path.dirname(__file__), "..")
+PACK = os.path.join(ROOT, "pack")
+NS = "barra"
+shutil.rmtree(PACK, ignore_errors=True)
+def w(path, data):
+    p = os.path.join(PACK, path); os.makedirs(os.path.dirname(p), exist_ok=True)
+    if isinstance(data, (dict, list)):
+        open(p, "w").write(json.dumps(data, indent=2))
+    elif isinstance(data, bytes): open(p, "wb").write(data)
+    else: data.save(p)
+
+w("pack.mcmeta", {"pack": {"description": "BarraPVP cosmetic skins", "min_format": [75, 0], "max_format": [90, 0]}})
+
+def item(id_, parent):
+    w(f"assets/{NS}/items/{id_}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/{id_}"}})
+    w(f"assets/{NS}/models/item/{id_}.json", {"parent": parent, "textures": {"layer0": f"{NS}:item/{id_}"}})
+
+for name in swords.PAL:
+    id_ = f"sword_{name}"
+    w(f"assets/{NS}/textures/item/{id_}.png", swords.make(name))
+    item(id_, "minecraft:item/handheld")
+
+for name in armor.PAL:
+    set_id = f"armor_{name}"
+    for piece in armor.T:
+        id_ = f"{set_id}_{piece}"
+        w(f"assets/{NS}/textures/item/{id_}.png", armor.icon(piece, name))
+        item(id_, "minecraft:item/generated")
+    w(f"assets/{NS}/textures/entity/equipment/humanoid/{set_id}.png", armor.layer(name, False))
+    w(f"assets/{NS}/textures/entity/equipment/humanoid_leggings/{set_id}.png", armor.layer(name, True))
+    w(f"assets/{NS}/equipment/{set_id}.json", {"layers": {
+        "humanoid": [{"texture": f"{NS}:{set_id}"}],
+        "humanoid_leggings": [{"texture": f"{NS}:{set_id}"}]}})
+
+out = os.path.join(ROOT, "BarraSkins-pack.zip")
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for d, _, fs in sorted(os.walk(PACK)):
+        for f in sorted(fs):
+            full = os.path.join(d, f)
+            z.writestr(zipfile.ZipInfo(os.path.relpath(full, PACK), (1980,1,1,0,0,0)), open(full,"rb").read(), zipfile.ZIP_DEFLATED)
+print(out, hashlib.sha1(open(out,"rb").read()).hexdigest())

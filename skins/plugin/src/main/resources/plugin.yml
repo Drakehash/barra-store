@@ -1,0 +1,14 @@
+name: BarraSkins
+version: ${project.version}
+main: dev.barrapvp.skins.SkinsPlugin
+api-version: '1.21'
+description: Weapon and armour skins bought on the BarraPVP store.
+commands:
+  skin:
+    description: Apply or remove a weapon/armour skin on the item you are holding.
+    usage: /skin <list|reset|skin_id> [worn]
+    aliases: [skins]
+permissions:
+  barraskins.admin:
+    description: Use every skin without owning it.
+    default: op

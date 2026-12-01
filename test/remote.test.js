@@ -119,7 +119,7 @@ test("refuses to start if the cloud can't be read, instead of overwriting it wit
 
 test("clear messages for a wrong key and a missing table", async () => {
   const sb = await fakeSupabase();
-  await assert.rejects(() => restoreFromRemote(new SupabaseKV({ url: sb.url, key: "sb_publishable_" + "y".repeat(20) }), tmp()), /SECRET key/);
+  await assert.rejects(() => restoreFromRemote(new SupabaseKV({ url: sb.url, key: "sb_publishable_" + "y".repeat(20) }), tmp()), /secret key/i);
   const missing = new SupabaseKV({ url: sb.url, key: KEY, table: "nope" });
   await assert.rejects(() => restoreFromRemote(missing, tmp()), /table 'kv' not found/);
   sb.close();

@@ -20,7 +20,7 @@ account holder normally has to be an adult, so ask a parent/guardian to own it i
 
 1. **GitHub:** upload this folder to a repository (the hidden `.github` folder must be included: it builds the plugin jar).
 2. **Supabase** (supabase.com): New project (pick a region near you, save the database password somewhere, you won't need it again).
-   - Open **SQL Editor > New query**, paste everything from `supabase.sql`, click **Run**.
+   - Open **SQL Editor > New query**, paste everything from `supabase.sql` (it includes a `grant` line that is required), click **Run**.
    - Open **Project Settings > API Keys** (or "API"). Copy the **Project URL** (`https://xxxx.supabase.co`) and the
      **secret key** (`sb_secret_...`, or the legacy `service_role` key). Never use the publishable/anon key and never share the secret one.
 3. **Stripe** (stripe.com): Test mode first. Copy the **Secret key** (`sk_test_...`) from Developers > API keys.

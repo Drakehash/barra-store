@@ -140,3 +140,8 @@ test("ping works against the cloud", async () => {
   assert.ok(sb.state.requests.some((r) => r.includes("limit=1")));
   sb.close();
 });
+
+test("permission-denied from Supabase gets a clear fix message", async () => {
+  const fetchImpl = async () => new Response('{"code":"42501","message":"permission denied for table kv"}', { status: 403 });
+  await assert.rejects(() => new SupabaseKV({ url: "https://x.supabase.co", key: KEY, fetchImpl }).loadAll(), /grant select, insert, update, delete on public\.kv to service_role/);
+});

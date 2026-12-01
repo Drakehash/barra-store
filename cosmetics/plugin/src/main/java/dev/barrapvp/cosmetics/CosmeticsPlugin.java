@@ -15,7 +15,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.command.Command;
@@ -39,6 +41,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.RegisteredListener;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
@@ -54,6 +57,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     private File dataFile;
     private NamespacedKey fireworkMarker;
     private NamespacedKey boardMarker;
+    private BukkitTask broadcastTask;
     private int tick = 0;
 
     // Chat settings are read on the main thread and used by the chat thread, hence volatile.
@@ -73,6 +77,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         dataFile = new File(getDataFolder(), "players.yml");
         load();
         loadChatConfig();
+        scheduleBroadcast();
         getCommand("cosmetics").setExecutor(this);
         getCommand("skin").setExecutor(this);
         refreshPackHash();
@@ -337,7 +342,12 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     @Override public boolean onCommand(CommandSender s, Command cmd, String label, String[] args) {
         if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && args[0].equalsIgnoreCase("reload")) {
             if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
-            reloadConfig(); loadChatConfig(); refreshPackHash(); s.sendMessage("BarraCosmetics config reloaded.");
+            reloadConfig(); loadChatConfig(); scheduleBroadcast(); refreshPackHash(); s.sendMessage("BarraCosmetics config reloaded.");
+            return true;
+        }
+        if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && args[0].equalsIgnoreCase("broadcast")) {
+            if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
+            broadcastCommand(s, args);
             return true;
         }
         if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && args[0].equalsIgnoreCase("debug")) {
@@ -371,6 +381,69 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
             }
         }
         return true;
+    }
+
+    // ---------- shop broadcast: a repeating chat message with a clickable link to the shop ----------
+    private String shopUrl() {
+        String u = Broadcast.normaliseUrl(getConfig().getString("broadcast.url", ""));
+        return u != null && Broadcast.isValidUrl(u) ? u : null;
+    }
+
+    private Component shopMessage(String url) {
+        LegacyComponentSerializer amp = LegacyComponentSerializer.legacyAmpersand();
+        List<String> lines = getConfig().getStringList("broadcast.lines");
+        if (lines.isEmpty()) lines = Broadcast.DEFAULT_LINES;
+        Component out = Component.empty();
+        for (String line : lines) out = out.append(amp.deserialize(line)).append(Component.newline());
+        Component hover = amp.deserialize(getConfig().getString("broadcast.hover", Broadcast.DEFAULT_HOVER));
+        Component link = amp.deserialize(getConfig().getString("broadcast.link-text", Broadcast.DEFAULT_LINK_TEXT))
+            .clickEvent(ClickEvent.openUrl(url))
+            .hoverEvent(HoverEvent.showText(hover));
+        return out.append(link).append(Component.newline());
+    }
+
+    private void scheduleBroadcast() {
+        if (broadcastTask != null) { broadcastTask.cancel(); broadcastTask = null; }
+        if (!getConfig().getBoolean("broadcast.enabled", true)) return;
+        String url = shopUrl();
+        if (url == null) { getLogger().info("Shop broadcast is waiting for a link: run /cosmetics broadcast url <your shop address>"); return; }
+        long ticks = Broadcast.intervalTicks(getConfig().getInt("broadcast.interval-minutes", Broadcast.DEFAULT_MINUTES));
+        broadcastTask = getServer().getScheduler().runTaskTimer(this, () -> {
+            if (!getServer().getOnlinePlayers().isEmpty()) getServer().broadcast(shopMessage(url));
+        }, ticks, ticks);
+    }
+
+    private String broadcastStatus() {
+        if (!getConfig().getBoolean("broadcast.enabled", true)) return "The shop broadcast is off.";
+        if (shopUrl() == null) return "The shop broadcast is waiting for a link.";
+        return "The shop broadcast runs every " + Math.max(1, Math.min(1440, getConfig().getInt("broadcast.interval-minutes", Broadcast.DEFAULT_MINUTES))) + " minutes.";
+    }
+
+    private void broadcastCommand(CommandSender s, String[] args) {
+        String sub = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        switch (sub) {
+            case "url" -> {
+                String url = args.length > 2 ? Broadcast.normaliseUrl(args[2]) : null;
+                if (url == null || !Broadcast.isValidUrl(url)) { s.sendMessage("Use: /cosmetics broadcast url https://your-shop-address"); return; }
+                getConfig().set("broadcast.url", url);
+                saveConfig();
+                scheduleBroadcast();
+                s.sendMessage("Shop link set to " + url + ". " + broadcastStatus());
+            }
+            case "on", "off" -> {
+                getConfig().set("broadcast.enabled", sub.equals("on"));
+                saveConfig();
+                scheduleBroadcast();
+                s.sendMessage(broadcastStatus());
+            }
+            case "", "preview" -> {
+                String url = shopUrl();
+                if (url == null) { s.sendMessage("Set the shop link first: /cosmetics broadcast url https://your-shop-address"); return; }
+                s.sendMessage(shopMessage(url));
+                s.sendMessage("(Preview, only you saw that.) " + broadcastStatus());
+            }
+            default -> s.sendMessage("Use: /cosmetics broadcast [preview | url <link> | on | off]");
+        }
     }
 
     // ---------- /cosmetics board (admins): the cosmetics poster as a big picture standing in the world ----------
@@ -481,9 +554,11 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         if (c.getName().equalsIgnoreCase("skin")) return skins.complete(args);
         if (args.length == 1) {
             List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.addAll(Skins.ALL.keySet()); o.add("list"); o.add("off"); o.add("reset");
-            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); o.add("board"); }
+            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); o.add("board"); o.add("broadcast"); }
             return o.stream().filter(x -> x.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("broadcast") && s.hasPermission("barracosmetics.admin"))
+            return List.of("preview", "url", "on", "off").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("board") && s.hasPermission("barracosmetics.admin"))
             return List.of("remove", "3", "4", "6", "8").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("debug") && s.hasPermission("barracosmetics.admin"))

@@ -11,6 +11,7 @@ Weapon and armour skins, kill effects, trails, chat tags and name styles. Player
 - `/skin reset` (or `/skin reset worn`) - take the skin off. `/skin list` shows what you own.
 - `/cosmetics reload` - admin: reload config and re-check the resource pack
 - `/cosmetics board [size]` - admin: stands the cosmetics poster in front of you as a big picture (size 1-24, default 4 = 4 blocks wide, 8 tall). `/cosmetics board remove` removes the nearest one.
+- `/cosmetics broadcast [preview | url <link> | on | off]` - admin: the repeating shop message (see below)
 - `/cosmetics debug [player]` - admin: shows which plugins handle chat, what this plugin saw on the last chat message, and a player's equipped tag/style
 
 Ops (`barracosmetics.admin`) can use everything without owning it.
@@ -59,6 +60,19 @@ If it looks backwards or off, `/cosmetics board remove` and place it again.
 
 To change prices or items: edit `catalog.json`, run `python3 skins/tools/build_pack.py` (redraws the poster and the pack), commit,
 then put the new pack where players download it and update the hash. The poster itself is drawn by `skins/tools/poster.py`.
+
+## Shop broadcast (repeating chat message with a clickable link)
+Every 10 minutes everyone online gets a short message with a clickable link to the shop:
+
+```
+BarraPVP Cosmetics
+Weapon and armour skins, kill effects, trails, chat tags and name styles.
+[ Click here to open the shop ]      <- opens the shop in their browser
+```
+Nothing is sent until you give it the shop address. In game: `/cosmetics broadcast url https://your-shop-address` (saves it and starts the timer).
+`/cosmetics broadcast` shows you a preview that only you see, `/cosmetics broadcast off` / `on` pauses it. The wording, link text and
+`interval-minutes` are in the `broadcast:` section of `config.yml` (`&` colour codes work); `/cosmetics reload` applies edits.
+It skips the send when nobody is online. Only http(s) links are accepted.
 
 ## Install
 1. GitHub -> Actions -> latest run -> artifact **BarraCosmetics** -> unzip -> put `BarraCosmetics.jar` in `plugins/`.

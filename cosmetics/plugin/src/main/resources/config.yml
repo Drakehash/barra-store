@@ -28,3 +28,18 @@ chat:
   mode: replace
   # Used by replace mode. {name} = [tag] + styled name, {message} = what the player typed. Must contain {message}.
   format: "<{name}> {message}"
+
+# A repeating chat message that sends players to the shop. Nothing is sent until the link is set.
+# Easiest: in game run  /cosmetics broadcast url https://your-shop-address   (it saves here and starts the timer)
+# /cosmetics broadcast shows you a preview; /cosmetics broadcast on|off turns it on or off.
+broadcast:
+  enabled: true
+  url: ""
+  interval-minutes: 10
+  # & colour codes work (&6 gold, &7 grey, &l bold, &n underline). Keep to plain keyboard characters.
+  lines:
+    - ""
+    - "&6&lBarraPVP Cosmetics"
+    - "&7Weapon and armour skins, kill effects, trails, chat tags and name styles."
+  link-text: "&e&n[ Click here to open the shop ]"
+  hover: "&7Opens the BarraPVP shop in your browser"

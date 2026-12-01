@@ -6,7 +6,7 @@ description: Weapon/armour skins, kill effects, trails, chat tags and name style
 commands:
   cosmetics:
     description: Equip or remove your store cosmetics and skins.
-    usage: /cosmetics [list | <id> | off [kill|trail|tag|name] | reset | reload | debug [player] | board [size|remove]]
+    usage: /cosmetics [list | <id> | off [kill|trail|tag|name] | reset | reload | debug [player] | board [size|remove] | broadcast [preview|url <link>|on|off]]
     aliases: [cos, cosmetic]
   skin:
     description: Apply or remove a weapon/armour skin on the item you are holding.
@@ -14,5 +14,5 @@ commands:
     aliases: [skins]
 permissions:
   barracosmetics.admin:
-    description: Use every cosmetic and skin without owning it, reload the plugin, run /cosmetics debug and place the cosmetics board.
+    description: Use every cosmetic and skin without owning it, reload the plugin, run /cosmetics debug, place the cosmetics board and set the shop broadcast.
     default: op

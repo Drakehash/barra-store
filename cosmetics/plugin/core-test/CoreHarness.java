@@ -83,6 +83,14 @@ public class CoreHarness {
         check(Math.abs(f180[1] + 1) < 1e-9, "yaw 180 faces -z (north)");
         check(Board.distance(4) > Board.distance(1), "bigger boards go further away");
 
+        // shop broadcast settings
+        check(Broadcast.normaliseUrl(null) == null && Broadcast.normaliseUrl("  ") == null, "blank shop link means not set");
+        check(Broadcast.normaliseUrl("barra-store.onrender.com").equals("https://barra-store.onrender.com") && Broadcast.normaliseUrl(" http://x.io/a ").equals("http://x.io/a"), "link gets https:// when the scheme is missing");
+        check(Broadcast.isValidUrl("https://barra-store.onrender.com") && Broadcast.isValidUrl("http://shop.example.com/store?x=1"), "normal links are valid");
+        check(!Broadcast.isValidUrl("javascript:alert(1)") && !Broadcast.isValidUrl("ftp://a.b") && !Broadcast.isValidUrl("https://") && !Broadcast.isValidUrl("https://nodot") && !Broadcast.isValidUrl("https://a b.com") && !Broadcast.isValidUrl(null), "only plain http(s) links are clickable");
+        check(Broadcast.intervalTicks(10) == 12000 && Broadcast.intervalTicks(0) == 1200 && Broadcast.intervalTicks(-5) == 1200 && Broadcast.intervalTicks(99999) == 1440 * 1200, "interval is 10 min = 12000 ticks, clamped to 1 min..24 h");
+        check(Broadcast.DEFAULT_LINES.stream().allMatch(l -> l.chars().allMatch(c -> c < 128)) && Broadcast.DEFAULT_LINK_TEXT.chars().allMatch(c -> c < 128), "default broadcast text is plain ASCII");
+
         // pack hash helpers
         check(PackHash.toHex(PackHash.sha1("abc".getBytes())).equals("a9993e364706816aba3e25717850c26c9cd0d89d"), "sha1 of abc");
         check(PackHash.isAuto("auto") && PackHash.isAuto(" AUTO ") && PackHash.isAuto("") && PackHash.isAuto(null) && !PackHash.isAuto("d127ccd39d85422afbe9ed74f57e7387783e6509"), "auto detection");

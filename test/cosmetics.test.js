@@ -46,3 +46,16 @@ test("chat settings: shipped config matches the code defaults and debug is decla
   assert.match(main, /@EventHandler\(priority = EventPriority\.MONITOR\)\s+public void onChat\(AsyncChatEvent/);
   assert.ok(!/displayName\(null\)/.test(main), "must not reset other plugins' display names");
 });
+
+test("shop broadcast: config block is present, off until a link is set, plain ASCII", () => {
+  const cfg = fs.readFileSync(path.join(PL, "src/main/resources/config.yml"), "utf8");
+  assert.match(cfg, /^broadcast:\s*$/m);
+  assert.match(cfg, /^  enabled: true\s*$/m);
+  assert.match(cfg, /^  url: ""\s*$/m, "must ship without a link so it never advertises a wrong address");
+  assert.match(cfg, /^  interval-minutes: 10\s*$/m);
+  assert.ok(/^[\x00-\x7f]*$/.test(cfg), "config.yml must stay plain ASCII (panel editors mangle other characters)");
+  const main = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/CosmeticsPlugin.java"), "utf8");
+  assert.ok(main.includes("ClickEvent.openUrl(url)"));
+  const yml = fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8");
+  assert.match(yml, /usage: \/cosmetics .*broadcast/);
+});

@@ -31,6 +31,8 @@ Ops (`barracosmetics.admin`) can use everything without owning it.
 ```
 /cosmetics give <player> <id | bundle_starter | bundle_legend | all>
 /cosmetics take <player> <id | bundle_starter | bundle_legend | all>
+/givecosmetic <player> <id>      (same thing, alias /cosgive)
+/takecosmetic <player> <id>      (alias /costake)
 ```
 
 Works from the console too. It runs `lp user <player> permission set barracosmetics.<id> true` (or `unset`), the same

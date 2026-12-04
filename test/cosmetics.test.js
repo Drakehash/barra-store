@@ -70,4 +70,7 @@ test("give command: plugin bundles match the store's bundles", () => {
   for (const b of bundles) assert.deepEqual(inJava[b.id], b.includes, b.id);
   const yml = fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8");
   assert.match(yml, /give <player>/);
+  assert.match(yml, /\n  givecosmetic:/); assert.match(yml, /\n  takecosmetic:/);
+  const main = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/CosmeticsPlugin.java"), "utf8");
+  for (const c of ["givecosmetic", "takecosmetic"]) assert.ok(main.includes(`getCommand("${c}").setExecutor(this)`), c + " registered");
 });

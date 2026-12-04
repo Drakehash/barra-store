@@ -80,6 +80,8 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         scheduleBroadcast();
         getCommand("cosmetics").setExecutor(this);
         getCommand("skin").setExecutor(this);
+        getCommand("givecosmetic").setExecutor(this);
+        getCommand("takecosmetic").setExecutor(this);
         refreshPackHash();
         getServer().getPluginManager().registerEvents(this, this);
         int every = Math.max(1, getConfig().getInt("effects.trail-interval-ticks", 3));
@@ -355,6 +357,13 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
             debug(s, args);
             return true;
         }
+        if (cmd.getName().equalsIgnoreCase("givecosmetic") || cmd.getName().equalsIgnoreCase("takecosmetic")) {
+            if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
+            boolean give = cmd.getName().equalsIgnoreCase("givecosmetic");
+            String[] full = new String[args.length + 1]; full[0] = give ? "give" : "take"; System.arraycopy(args, 0, full, 1, args.length);
+            giveCommand(s, full, give);
+            return true;
+        }
         if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("take"))) {
             if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
             giveCommand(s, args, args[0].equalsIgnoreCase("give"));
@@ -558,7 +567,7 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
     // ---------- give / take ----------
     private void giveCommand(CommandSender s, String[] args, boolean give) {
         String verb = give ? "give" : "take";
-        if (args.length < 3) { s.sendMessage("Use: /cosmetics " + verb + " <player> <cosmetic|skin|bundle|all>"); return; }
+        if (args.length < 3) { s.sendMessage("Use: /" + verb + "cosmetic <player> <cosmetic|skin|bundle|all>"); return; }
         if (getServer().getPluginManager().getPlugin("LuckPerms") == null) { s.sendMessage("LuckPerms isn't installed, so cosmetics can't be given."); return; }
         String name = args[1];
         if (!Grants.isValidName(name)) { s.sendMessage("That isn't a valid player name."); return; }
@@ -587,6 +596,11 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
 
     @Override public List<String> onTabComplete(CommandSender s, Command c, String l, String[] args) {
         if (c.getName().equalsIgnoreCase("skin")) return skins.complete(args);
+        if ((c.getName().equalsIgnoreCase("givecosmetic") || c.getName().equalsIgnoreCase("takecosmetic")) && s.hasPermission("barracosmetics.admin")) {
+            if (args.length == 1) return getServer().getOnlinePlayers().stream().map(Player::getName).filter(x -> x.toLowerCase().startsWith(args[0].toLowerCase())).collect(Collectors.toList());
+            if (args.length == 2) return Grants.choices().stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+            return List.of();
+        }
         if (args.length == 1) {
             List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.addAll(Skins.ALL.keySet()); o.add("list"); o.add("off"); o.add("reset");
             if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); o.add("board"); o.add("broadcast"); o.add("give"); o.add("take"); }

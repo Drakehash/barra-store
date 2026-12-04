@@ -12,6 +12,16 @@ commands:
     description: Apply or remove a weapon/armour skin on the item you are holding.
     usage: /skin <list|reset|skin_id> [worn]
     aliases: [skins]
+  givecosmetic:
+    description: Give a player a cosmetic, skin or bundle (admins).
+    usage: /givecosmetic <player> <id|bundle_starter|bundle_legend|all>
+    aliases: [cosgive]
+    permission: barracosmetics.admin
+  takecosmetic:
+    description: Take a cosmetic, skin or bundle off a player (admins).
+    usage: /takecosmetic <player> <id|bundle_starter|bundle_legend|all>
+    aliases: [costake]
+    permission: barracosmetics.admin
 permissions:
   barracosmetics.admin:
     description: Use every cosmetic and skin without owning it, reload the plugin, run /cosmetics debug, place the cosmetics board, set the shop broadcast, and give or take cosmetics.

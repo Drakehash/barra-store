@@ -59,3 +59,15 @@ test("shop broadcast: config block is present, off until a link is set, plain AS
   const yml = fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8");
   assert.match(yml, /usage: \/cosmetics .*broadcast/);
 });
+
+test("give command: plugin bundles match the store's bundles", () => {
+  const cat = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "catalog.json"), "utf8"));
+  const bundles = (cat.items || cat).filter(i => i.category === "bundle");
+  const src = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cosmetics/core/Grants.java"), "utf8");
+  const inJava = Object.fromEntries([...src.matchAll(/BUNDLES\.put\("([a-z_]+)", List\.of\(([^)]*)\)\)/g)]
+    .map(m => [m[1], [...m[2].matchAll(/"([a-z_]+)"/g)].map(x => x[1])]));
+  assert.deepEqual(Object.keys(inJava).sort(), bundles.map(b => b.id).sort());
+  for (const b of bundles) assert.deepEqual(inJava[b.id], b.includes, b.id);
+  const yml = fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8");
+  assert.match(yml, /give <player>/);
+});

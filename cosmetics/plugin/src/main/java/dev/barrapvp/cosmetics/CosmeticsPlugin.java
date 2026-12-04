@@ -355,6 +355,11 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
             debug(s, args);
             return true;
         }
+        if (cmd.getName().equalsIgnoreCase("cosmetics") && args.length > 0 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("take"))) {
+            if (!s.hasPermission("barracosmetics.admin")) { s.sendMessage("You don't have permission to do that."); return true; }
+            giveCommand(s, args, args[0].equalsIgnoreCase("give"));
+            return true;
+        }
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return true; }
         if (cmd.getName().equalsIgnoreCase("skin")) { skins.handle(p, args); return true; }
         UUID u = p.getUniqueId();
@@ -550,17 +555,52 @@ public final class CosmeticsPlugin extends JavaPlugin implements TabExecutor, Li
         skins.list(p);
     }
 
+    // ---------- give / take ----------
+    private void giveCommand(CommandSender s, String[] args, boolean give) {
+        String verb = give ? "give" : "take";
+        if (args.length < 3) { s.sendMessage("Use: /cosmetics " + verb + " <player> <cosmetic|skin|bundle|all>"); return; }
+        if (getServer().getPluginManager().getPlugin("LuckPerms") == null) { s.sendMessage("LuckPerms isn't installed, so cosmetics can't be given."); return; }
+        String name = args[1];
+        if (!Grants.isValidName(name)) { s.sendMessage("That isn't a valid player name."); return; }
+        List<String> ids = Grants.resolve(args[2]);
+        if (ids == null) { s.sendMessage("Unknown cosmetic. Try one of: " + String.join(", ", Grants.choices())); return; }
+        Player online = getServer().getPlayerExact(name);
+        if (online != null) name = online.getName();
+        int ran = 0;
+        for (String c : Grants.commands(name, ids, give)) if (getServer().dispatchCommand(getServer().getConsoleSender(), c)) ran++;
+        if (ran == 0) { s.sendMessage("LuckPerms didn't run the command. Check the console."); return; }
+        String what = ids.size() == 1 ? Grants.nameOf(ids.get(0)) : args[2].toLowerCase() + " (" + ids.size() + " cosmetics)";
+        s.sendMessage((give ? "Gave " : "Took ") + what + (give ? " to " : " from ") + name + "."
+            + (online == null ? " They'll have it next time they join (they must have joined the server before)." : ""));
+        if (online != null && !online.equals(s)) {
+            if (give) online.sendMessage("You've been given " + what + "! Use /cosmetics list to equip it.");
+            else online.sendMessage(what + " was removed from your cosmetics.");
+        }
+        if (online != null && !give) {
+            // LuckPerms applies the change a moment later; then unequip anything they no longer own.
+            getServer().getScheduler().runTaskLater(this, () -> {
+                if (!online.isOnline()) return;
+                selections.prune(online.getUniqueId(), c -> owns(online, c)); refreshTabName(online); save();
+            }, 20L);
+        }
+    }
+
     @Override public List<String> onTabComplete(CommandSender s, Command c, String l, String[] args) {
         if (c.getName().equalsIgnoreCase("skin")) return skins.complete(args);
         if (args.length == 1) {
             List<String> o = new ArrayList<>(Catalog.ALL.keySet()); o.addAll(Skins.ALL.keySet()); o.add("list"); o.add("off"); o.add("reset");
-            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); o.add("board"); o.add("broadcast"); }
+            if (s.hasPermission("barracosmetics.admin")) { o.add("reload"); o.add("debug"); o.add("board"); o.add("broadcast"); o.add("give"); o.add("take"); }
             return o.stream().filter(x -> x.startsWith(args[0].toLowerCase())).collect(Collectors.toList());
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("broadcast") && s.hasPermission("barracosmetics.admin"))
             return List.of("preview", "url", "on", "off").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("board") && s.hasPermission("barracosmetics.admin"))
             return List.of("remove", "3", "4", "6", "8").stream().filter(x -> x.startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+        boolean giveTake = args.length >= 2 && (args[0].equalsIgnoreCase("give") || args[0].equalsIgnoreCase("take")) && s.hasPermission("barracosmetics.admin");
+        if (giveTake && args.length == 2)
+            return getServer().getOnlinePlayers().stream().map(Player::getName).filter(x -> x.toLowerCase().startsWith(args[1].toLowerCase())).collect(Collectors.toList());
+        if (giveTake && args.length == 3)
+            return Grants.choices().stream().filter(x -> x.startsWith(args[2].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("debug") && s.hasPermission("barracosmetics.admin"))
             return getServer().getOnlinePlayers().stream().map(Player::getName).filter(x -> x.toLowerCase().startsWith(args[1].toLowerCase())).collect(Collectors.toList());
         if (args.length == 2 && args[0].equalsIgnoreCase("off"))

@@ -26,6 +26,17 @@ Ops (`barracosmetics.admin`) can use everything without owning it.
 | Chat tag | tag_gg, tag_barracuda, tag_reaper, tag_sweat, tag_legend | Coloured tag before your name in chat |
 | Name style | name_aqua, name_sunset, name_gold, name_rainbow | Gradient name in chat |
 
+## Giving cosmetics (admins)
+
+```
+/cosmetics give <player> <id | bundle_starter | bundle_legend | all>
+/cosmetics take <player> <id | bundle_starter | bundle_legend | all>
+```
+
+Works from the console too. It runs `lp user <player> permission set barracosmetics.<id> true` (or `unset`), the same
+permission the store gives, so LuckPerms must be installed. The player must have joined the server at least once.
+`take` also unequips anything they no longer own.
+
 ## Chat tags and name styles
 For players who have a tag or name style equipped, the plugin draws the chat line itself: `<[Legend] CromHaz> message`
 (the name is clickable for `/tell`, like normal chat). Players with nothing equipped are never touched. It runs after every other

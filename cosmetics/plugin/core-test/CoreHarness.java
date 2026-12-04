@@ -106,6 +106,16 @@ public class CoreHarness {
         check("armor_aqua_boots".equals(Skins.modelFor(Skins.ALL.get("armor_aqua"), "IRON_BOOTS")) && Skins.modelFor(Skins.ALL.get("armor_aqua"), "DIAMOND_SWORD") == null, "armour skins fit armour only");
         check("barracosmetics.sword_void".equals(Skins.ALL.get("sword_void").permission()), "skin permission node");
         for (String id : Skins.ALL.keySet()) check(!Catalog.ALL.containsKey(id), "skin id not also a cosmetic: " + id);
+        // give / take
+        check(Grants.resolve("tag_gg").equals(List.of("tag_gg")) && Grants.resolve("SWORD_VOID").equals(List.of("sword_void")), "give resolves cosmetics and skins");
+        check(Grants.resolve("bundle_legend").size() == 4 && Grants.resolve("all").size() == Catalog.ALL.size() + Skins.ALL.size(), "give resolves bundles and all");
+        check(Grants.resolve("nope") == null && Grants.resolve(null) == null, "unknown give id rejected");
+        for (List<String> b : Grants.BUNDLES.values()) for (String id : b) check(Catalog.ALL.containsKey(id) || Skins.ALL.containsKey(id), "bundle item exists: " + id);
+        check(Grants.isValidName("CromHaz") && Grants.isValidName(".BedrockGuy") && !Grants.isValidName("a b") && !Grants.isValidName("x;op") && !Grants.isValidName("") && !Grants.isValidName("abcdefghijklmnopq"), "player name validation");
+        check(Grants.commands("CromHaz", List.of("tag_gg"), true).equals(List.of("lp user CromHaz permission set barracosmetics.tag_gg true")), "give command");
+        check(Grants.commands("CromHaz", List.of("tag_gg"), false).equals(List.of("lp user CromHaz permission unset barracosmetics.tag_gg")), "take command");
+        boolean threw2 = false; try { Grants.commands("x y", List.of("tag_gg"), true); } catch (IllegalArgumentException e) { threw2 = true; }
+        check(threw2, "bad name never reaches a command");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
     }
 }

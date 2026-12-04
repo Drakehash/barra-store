@@ -1,0 +1,15 @@
+name: SmpLink
+version: ${project.version}
+main: dev.barrapvp.smplink.SmpLinkPlugin
+api-version: '1.21'
+description: Makes the nether and end part of the SMP world - portals back always go to it, and its inventory is shared.
+softdepend: [Multiverse-Core, Multiverse-Inventories]
+commands:
+  smplink:
+    description: Show SmpLink status, set up the shared inventory group, or reload the config.
+    usage: /smplink [status|setup|reload]
+    permission: smplink.admin
+permissions:
+  smplink.admin:
+    description: Use /smplink.
+    default: op

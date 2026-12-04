@@ -1,0 +1,21 @@
+# SmpLink - the nether and end belong to your SMP world.
+# World names must match /mv list exactly.
+
+# The SMP overworld. Portals back from the nether and end always come here.
+smp-world: smp2
+
+# Where portals in the SMP world go.
+nether-world: world_nether
+end-world: world_the_end
+
+# true: every nether and end world on the server counts as part of the SMP
+# (portals back from any of them go to smp-world).
+# false: only nether-world and end-world above.
+all-nether-and-end-worlds: true
+
+# If you die in the nether or end with no bed/anchor in the SMP, respawn in smp-world
+# instead of the main world. Deaths in smp-world itself are left alone.
+respawn-in-smp: true
+
+# Multiverse-Inventories group that /smplink setup creates, so all these worlds share one inventory.
+inventory-group: smp2group

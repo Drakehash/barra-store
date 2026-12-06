@@ -1,0 +1,14 @@
+name: MaceLimit
+version: ${project.version}
+main: dev.barrapvp.macelimit.MaceLimitPlugin
+api-version: '1.21'
+description: Maces can only get Wind Burst, Mending and Unbreaking; Wind Burst only on maces.
+commands:
+  macelimit:
+    description: Show the allowed mace enchantments or reload the config.
+    usage: /macelimit [reload]
+    permission: macelimit.admin
+permissions:
+  macelimit.admin:
+    description: Use /macelimit.
+    default: op

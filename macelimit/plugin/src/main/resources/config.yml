@@ -1,0 +1,7 @@
+# MaceLimit - the only enchantments a mace can get from an anvil or enchanting table.
+# Wind Burst can never go on anything except a mace.
+# Enchantments a mace already has are kept (so plugin weapons still work and can be repaired).
+allowed-on-mace:
+  - minecraft:wind_burst
+  - minecraft:mending
+  - minecraft:unbreaking

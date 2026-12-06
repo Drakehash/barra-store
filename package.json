@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test --test-force-exit --test-timeout=60000 test/store.test.js test/rcon.test.js test/plugin.test.js test/remote.test.js test/skins.test.js test/cosmetics.test.js test/smplink.test.js test/hotbarguard.test.js",
+    "test": "node --test --test-force-exit --test-timeout=60000 test/store.test.js test/rcon.test.js test/plugin.test.js test/remote.test.js test/skins.test.js test/cosmetics.test.js test/smplink.test.js test/hotbarguard.test.js test/macelimit.test.js",
     "assets": "python3 tools/build_assets.py"
   },
   "engines": { "node": ">=18" },

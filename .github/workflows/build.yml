@@ -53,6 +53,22 @@ jobs:
           name: SmpLink
           path: smplink/plugin/target/SmpLink.jar
 
+  hotbarguard:
+    name: Build the HotbarGuard plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -f hotbarguard/plugin/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HotbarGuard
+          path: hotbarguard/plugin/target/HotbarGuard.jar
+
   site:
     name: Test the website
     runs-on: ubuntu-latest

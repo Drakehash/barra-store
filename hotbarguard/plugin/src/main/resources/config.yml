@@ -1,0 +1,55 @@
+# HotbarGuard - stops items from creative saved hotbars (C + number keys) getting into the server.
+#
+# Items from the creative menu only carry a few kinds of extra data. Items from a saved hotbar can
+# carry anything (names, enchantments, chest contents, entity data). When a creative player gets an
+# item with data that isn't in allowed-data below, it's replaced with a plain one (or removed).
+# Moving your own items around your inventory is never touched.
+# Players with hotbarguard.bypass are not checked (nobody has it by default, ops included).
+
+# Worlds to check. Leave empty to check every world.
+worlds: []
+
+# strip  = give a plain version of the item instead (a named diamond sword becomes a normal one)
+# remove = take the item away completely
+action: strip
+
+# Data the creative menu's own items use. Anything else counts as saved-hotbar data.
+allowed-data:
+  - potion_contents
+  - stored_enchantments
+  - instrument
+  - fireworks
+  - suspicious_stew_effects
+  - banner_patterns
+  - item_name
+  - tooltip_display
+  - rarity
+  - ominous_bottle_amplifier
+  - block_state
+  - painting/variant
+  - bucket_entity_data
+
+# Items nobody in creative can take or place.
+banned-items:
+  - command_block
+  - chain_command_block
+  - repeating_command_block
+  - command_block_minecart
+  - barrier
+  - structure_block
+  - structure_void
+  - jigsaw
+  - debug_stick
+  - light
+  - spawner
+  - trial_spawner
+  - vault
+  - knowledge_book
+  - test_block
+  - test_instance_block
+
+# Tell the player when an item gets cleaned or removed.
+tell-player: true
+
+# Write each cleaned/removed item to the console, so staff can see who tried.
+log-to-console: true

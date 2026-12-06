@@ -1,0 +1,17 @@
+name: HotbarGuard
+version: ${project.version}
+main: dev.barrapvp.hotbarguard.HotbarGuardPlugin
+api-version: '1.21'
+description: Stops items from creative saved hotbars getting into the server.
+commands:
+  hotbarguard:
+    description: Show HotbarGuard status or reload its config.
+    usage: /hotbarguard [reload]
+    permission: hotbarguard.admin
+permissions:
+  hotbarguard.admin:
+    description: Use /hotbarguard.
+    default: op
+  hotbarguard.bypass:
+    description: Load saved hotbars freely (nothing is checked).
+    default: false

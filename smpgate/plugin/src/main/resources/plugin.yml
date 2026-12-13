@@ -2,7 +2,7 @@ name: SmpGate
 version: ${project.version}
 main: dev.barrapvp.smpgate.SmpGatePlugin
 api-version: '1.21'
-description: Players join at the lobby; /smp takes them back to where they left; nothing else can teleport them out of the SMP.
+description: Players join at the lobby (or back in the SMP if they logged out there); /smp returns them to their spot; nothing else can teleport them out of the SMP.
 softdepend: [Multiverse-Core, Multiverse-Inventories, Essentials, EssentialsSpawn]
 commands:
   smp:

@@ -18,8 +18,13 @@ linked-worlds:
 # Set in game: stand there and run /smpgate setlobby
 lobby: null
 
-# Send everyone to the lobby when they join.
+# When players join: anyone who logged out inside the SMP goes back to the exact spot they left,
+# everyone else (and new players) goes to the lobby. false = don't move anyone on join.
 join-at-lobby: true
+
+# How long after joining to move them (20 ticks = 1 second). Runs after other join plugins
+# (EssentialsSpawn spawn-on-join, Multiverse) so they can't override it. Raise it if they still do.
+join-delay-ticks: 10
 
 # Stop /spawn, /tpa, /home and every other teleport from taking players out of the SMP.
 # They have to use /lobby (which can't be used in combat).

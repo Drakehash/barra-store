@@ -93,25 +93,48 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     }
 
     // ---------- events ----------
+    /** Where the player logged out: true if it was inside the SMP worlds. */
+    private boolean leftInSmp(Player p) { return data.getBoolean("left-in-smp." + p.getUniqueId(), false); }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        if (inSmp(p.getLocation())) { saveSpot(p, p.getLocation()); saveData(); }
+        boolean inside = inSmp(p.getLocation());
+        if (inside) saveSpot(p, p.getLocation());
+        data.set("left-in-smp." + p.getUniqueId(), inside ? true : null);
+        saveData();
         lastPvp.remove(p.getUniqueId());
         moving.remove(p.getUniqueId());
     }
 
+    /**
+     * Joining: players who logged out inside the SMP go back to the exact spot they left.
+     * Everyone else (and first-time players) goes to the lobby.
+     * It runs a little after joining so other join plugins (EssentialsSpawn, Multiverse) can't override it.
+     */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (inSmp(p.getLocation())) saveSpot(p, p.getLocation());   // in case the server stopped before they quit
-        if (!joinToLobby || lobby == null || lobby.getWorld() == null) return;
-        // a couple of ticks later, so other join plugins (spawn, MOTD...) are done first
+        boolean backToSmp = leftInSmp(p);
+        Location spot = backToSmp ? spot(p) : null;
+        if (!backToSmp && inSmp(p.getLocation())) saveSpot(p, p.getLocation());   // server stopped before they quit
+        if (!joinToLobby) return;
+        long delay = Math.max(1, getConfig().getLong("join-delay-ticks", 10));
         getServer().getScheduler().runTaskLater(this, () -> {
             if (!p.isOnline()) return;
+            if (backToSmp && spot != null && inSmp(spot)) {
+                if (!sameBlock(p.getLocation(), spot)) move(p, spot);
+                return;
+            }
+            if (lobby == null || lobby.getWorld() == null) return;
             if (inSmp(p.getLocation())) saveSpot(p, p.getLocation());
             move(p, lobby);
-        }, 3L);
+        }, delay);
+    }
+
+    private static boolean sameBlock(Location a, Location b) {
+        return a.getWorld() != null && a.getWorld().equals(b.getWorld())
+            && a.getBlockX() == b.getBlockX() && a.getBlockY() == b.getBlockY() && a.getBlockZ() == b.getBlockZ();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

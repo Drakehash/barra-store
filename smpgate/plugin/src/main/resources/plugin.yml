@@ -1,0 +1,30 @@
+name: SmpGate
+version: ${project.version}
+main: dev.barrapvp.smpgate.SmpGatePlugin
+api-version: '1.21'
+description: Players join at the lobby; /smp takes them back to where they left; nothing else can teleport them out of the SMP.
+softdepend: [Multiverse-Core, Multiverse-Inventories, Essentials, EssentialsSpawn]
+commands:
+  smp:
+    description: Go back to where you left the SMP.
+    usage: /smp
+    permission: smpgate.use
+  lobby:
+    description: Go to the lobby (not while in combat).
+    usage: /lobby
+    aliases: [hub]
+    permission: smpgate.use
+  smpgate:
+    description: Set the lobby and the SMP worlds.
+    usage: /smpgate [info|setlobby|setworld <world>|addworld <world>|removeworld <world>|reload]
+    permission: smpgate.admin
+permissions:
+  smpgate.use:
+    description: Use /smp and /lobby.
+    default: true
+  smpgate.admin:
+    description: Use /smpgate.
+    default: op
+  smpgate.bypass:
+    description: Teleport out of the SMP freely and skip the combat wait on /lobby.
+    default: false

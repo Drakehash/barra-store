@@ -1,0 +1,39 @@
+# SmpGate - players join at the lobby, /smp takes them back to where they left the SMP,
+# and nothing except /lobby can teleport them out of the SMP worlds.
+#
+# Inventories: Multiverse-Inventories handles them. Put the lobby world in a DIFFERENT group from the
+# SMP worlds, and players get their SMP inventory back exactly as they left it when they /smp.
+
+# The SMP world (set it in game with /smpgate setworld <world>).
+smp-world: smp3
+
+# Worlds that count as part of the SMP: its nether, end and other dimensions.
+# Portals and pearls between these are always allowed.
+linked-worlds:
+  - smp3_nether
+  - smp3_the_end
+  - underworld
+  - the_depths
+
+# Set in game: stand there and run /smpgate setlobby
+lobby: null
+
+# Send everyone to the lobby when they join.
+join-at-lobby: true
+
+# Stop /spawn, /tpa, /home and every other teleport from taking players out of the SMP.
+# They have to use /lobby (which can't be used in combat).
+block-leaving-smp: true
+
+# How long after a player-vs-player hit /lobby is blocked.
+combat-seconds: 15
+
+messages:
+  use-lobby: "&cYou can't teleport out of the SMP. Use &e/lobby &cto leave."
+  in-combat: "&cYou're in combat! Wait &e{s}s&c."
+  to-lobby: "&aSent to the lobby. Use &e/smp &ato go back."
+  back-to-smp: "&aBack where you left off."
+  first-smp: "&aWelcome to the SMP!"
+  already-in-smp: "&eYou're already in the SMP."
+  no-lobby: "&cThe lobby hasn't been set yet."
+  no-smp-world: "&cThe SMP world isn't loaded."

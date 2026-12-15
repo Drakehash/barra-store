@@ -1,0 +1,30 @@
+# GearSets - /gear save <name> saves your whole inventory (armour + offhand too) as a gear set,
+# /gear <name> loads it. Loading replaces the player's inventory.
+
+# Worlds where players can load gear sets. Saving works anywhere (admins only).
+load-worlds:
+  - ffa
+
+# Seconds between loads for the same player (stops spam). 0 = no cooldown.
+cooldown-seconds: 3
+
+# Full health, food and no fire after loading.
+heal-on-load: true
+
+# Remove potion effects when loading.
+clear-effects-on-load: true
+
+# true = players also need gearsets.set.<name> for each gear set (e.g. gearsets.set.mace).
+per-set-permission: false
+
+messages:
+  loaded: "&aLoaded gear set &f{name}&a."
+  saved: "&aSaved gear set &f{name}&a."
+  updated: "&aUpdated gear set &f{name}&a."
+  deleted: "&aDeleted gear set &f{name}&a."
+  unknown: "&cThere's no gear set called &f{name}&c."
+  wrong-world: "&cGear sets only work in FFA."
+  cooldown: "&cWait &e{s}s &cbefore loading another gear set."
+  bad-name: "&cUse a name with only letters, numbers, _ or - (max 32)."
+  no-permission: "&cYou don't have permission to do that."
+  none: "&7No gear sets yet."

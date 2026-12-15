@@ -101,6 +101,22 @@ jobs:
           name: SmpGate
           path: smpgate/plugin/target/SmpGate.jar
 
+  gearsets:
+    name: Build the GearSets plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -f gearsets/plugin/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GearSets
+          path: gearsets/plugin/target/GearSets.jar
+
   site:
     name: Test the website
     runs-on: ubuntu-latest

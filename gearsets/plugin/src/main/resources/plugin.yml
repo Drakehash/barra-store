@@ -1,0 +1,21 @@
+name: GearSets
+version: ${project.version}
+main: dev.barrapvp.gearsets.GearSetsPlugin
+api-version: '1.21'
+description: Save your inventory as a named gear set and load it with a command - only in FFA.
+commands:
+  gear:
+    description: Load a gear set, or (admins) save / delete one.
+    usage: /gear <name> | list | save <name> | delete <name> | reload
+    aliases: [gearset]
+    permission: gearsets.use
+permissions:
+  gearsets.use:
+    description: Load gear sets (only in the load-worlds).
+    default: true
+  gearsets.admin:
+    description: Save, update and delete gear sets.
+    default: op
+  gearsets.bypass:
+    description: Load gear sets in any world, with no cooldown.
+    default: false

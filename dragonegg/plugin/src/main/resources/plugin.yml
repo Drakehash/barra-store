@@ -1,0 +1,15 @@
+name: DragonEgg
+version: ${project.version}
+main: dev.barrapvp.dragonegg.DragonEggPlugin
+api-version: '1.21'
+description: The Dragon Egg can't go in containers and doubles the holder's health.
+commands:
+  dragonegg:
+    description: Reload the DragonEgg config
+    permission: dragonegg.admin
+permissions:
+  dragonegg.admin:
+    default: op
+  dragonegg.bypass:
+    description: Lets the player put the egg in containers
+    default: false

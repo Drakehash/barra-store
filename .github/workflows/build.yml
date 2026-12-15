@@ -133,6 +133,22 @@ jobs:
           name: CmdLock
           path: cmdlock/plugin/target/CmdLock.jar
 
+  dragonegg:
+    name: Build the DragonEgg plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -f dragonegg/plugin/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DragonEgg
+          path: dragonegg/plugin/target/DragonEgg.jar
+
   site:
     name: Test the website
     runs-on: ubuntu-latest

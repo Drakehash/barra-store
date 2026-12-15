@@ -1,0 +1,9 @@
+# Max health while a player has the Dragon Egg anywhere in their inventory (2.0 = double)
+health-multiplier: 2.0
+# How often to check inventories, in ticks (20 = 1 second)
+check-interval-ticks: 10
+# Action bar messages (MiniMessage). Set one to "" to turn it off.
+messages:
+  no-containers: "<red>The Dragon Egg can't go in containers."
+  gained: "<light_purple>The Dragon Egg doubles your health!"
+  lost: "<gray>You dropped the Dragon Egg. Your health is back to normal."

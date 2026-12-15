@@ -1,0 +1,19 @@
+# CmdLock
+# Players who aren't op can ONLY use the commands listed in allowed-commands. Everything else is blocked
+# and hidden from tab-complete. Add commands in game with /cmdlock add <command> (you can add several at once).
+# Plugin-prefixed versions work automatically (allowing "msg" also allows "essentials:msg").
+# Ops (and anyone with cmdlock.bypass) can use everything except always-blocked.
+allowed-commands: []
+
+# Blocked for EVERYONE, ops included. /ah is the only way to sell.
+always-blocked:
+  - sell
+  - esell
+  - sellall
+  - sellhand
+  - worth
+  - eworth
+
+messages:
+  blocked: "&cUnknown or blocked command."
+  always-blocked: "&cThat command is disabled. Use &e/ah &cto sell items."

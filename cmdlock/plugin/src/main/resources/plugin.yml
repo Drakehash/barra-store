@@ -1,0 +1,17 @@
+name: CmdLock
+version: ${project.version}
+main: dev.barrapvp.cmdlock.CmdLockPlugin
+api-version: '1.21'
+description: Non-ops can only use the commands you allow; sell commands are blocked for everyone.
+commands:
+  cmdlock:
+    description: Allow or remove commands for players.
+    usage: /cmdlock [list|add <command...>|remove <command...>|reload]
+    permission: cmdlock.admin
+permissions:
+  cmdlock.admin:
+    description: Use /cmdlock.
+    default: op
+  cmdlock.bypass:
+    description: Use every command (except the always-blocked ones).
+    default: op

@@ -117,6 +117,22 @@ jobs:
           name: GearSets
           path: gearsets/plugin/target/GearSets.jar
 
+  cmdlock:
+    name: Build the CmdLock plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -f cmdlock/plugin/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CmdLock
+          path: cmdlock/plugin/target/CmdLock.jar
+
   site:
     name: Test the website
     runs-on: ubuntu-latest

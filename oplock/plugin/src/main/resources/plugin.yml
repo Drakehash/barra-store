@@ -1,0 +1,16 @@
+name: OpLock
+version: ${project.version}
+main: dev.barrapvp.oplock.OpLockPlugin
+api-version: '1.21'
+depend: [LuckPerms]
+description: Ops and admins only get default permissions in the SMP worlds.
+commands:
+  oplock:
+    description: Reload the OpLock config
+    permission: oplock.admin
+permissions:
+  oplock.admin:
+    default: op
+  oplock.bypass:
+    description: Keep op and admin perms in the SMP (must be set by name in LuckPerms, * does not count)
+    default: false

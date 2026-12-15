@@ -1,0 +1,32 @@
+# In these worlds every player (ops and admins included) only has the default group's permissions.
+# Ops are deopped when they enter and get op back when they leave.
+smp-worlds:
+  - smp3
+  - smp3_nether
+  - smp3_the_end
+  - underworld
+  - the_depths
+# The LuckPerms group whose permissions everyone gets in the SMP
+default-group: default
+# To let someone keep their powers in the SMP: /lp user <name> permission set oplock.bypass true
+# It must be set by name: a * wildcard or being op does NOT count as bypass.
+# Stop staff OUTSIDE the SMP using commands on players INSIDE it (/give Bob, /eco give Bob, /invsee Bob, @a ...)
+block-commands-on-smp-players: true
+# Commands staff can still use on SMP players from outside
+allowed-commands-on-smp-players:
+  - msg
+  - tell
+  - w
+  - whisper
+  - m
+  - t
+  - r
+  - reply
+  - mail
+  - pay
+  - tpa
+  - seen
+messages:
+  locked: "<red>You're in the SMP: your admin powers are off here."
+  unlocked: "<green>You left the SMP: your admin powers are back."
+  blocked-target: "<red>You can't use that on a player who's in the SMP."

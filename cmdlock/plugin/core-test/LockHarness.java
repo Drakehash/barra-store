@@ -13,6 +13,11 @@ public class LockHarness {
         check(!l.canRun("/sell hand", true) && !l.canRun("/essentials:esell", true) && !l.canRun("/SELL", false), "...except sell, for everyone");
         check(l.canRun("", false) && l.canRun("/", false), "empty input harmless");
         check(Lock.clean("/Essentials:TPA") .equals("tpa") && Lock.clean(" sell ").equals("sell"), "clean names");
+        Lock v = new Lock(List.of("ah", "msg", "bounty"), List.of("sell"), List.of("lobby", "hub"));
+        check(v.canRun("/lobby", false, true) && v.canRun("/essentials:hub", false, true), "vanilla: /lobby and /hub work");
+        check(!v.canRun("/ah", false, true) && !v.canRun("/msg Bob hi", false, true) && !v.canRun("/bounty Bob 5k", false, true), "vanilla: normally allowed commands are blocked");
+        check(v.canRun("/ah", false, false) && !v.canRun("/lobby", false, false), "outside vanilla the normal list applies");
+        check(v.canRun("/gamemode creative", true, true) && !v.canRun("/sell", true, true), "vanilla: ops keep commands, sell still blocked");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
     }
 }

@@ -10,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -29,7 +30,13 @@ public final class CmdLockPlugin extends JavaPlugin implements Listener {
 
     private void load() {
         reloadConfig();
-        lock = new Lock(getConfig().getStringList("allowed-commands"), getConfig().getStringList("always-blocked"));
+        lock = new Lock(getConfig().getStringList("allowed-commands"), getConfig().getStringList("always-blocked"),
+                getConfig().getStringList("vanilla-allowed-commands"));
+    }
+
+    private boolean vanilla(Player p) {
+        String w = p.getWorld().getName();
+        return getConfig().getStringList("vanilla-worlds").stream().anyMatch(w::equalsIgnoreCase);
     }
 
     private boolean free(Player p) { return p.hasPermission("cmdlock.bypass"); }
@@ -43,11 +50,13 @@ public final class CmdLockPlugin extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
-        if (lock.canRun(e.getMessage(), free(p))) return;
+        boolean vanilla = vanilla(p);
+        if (lock.canRun(e.getMessage(), free(p), vanilla)) return;
         e.setCancelled(true);
         String label = Lock.label(e.getMessage());
         boolean always = getConfig().getStringList("always-blocked").stream().map(Lock::clean).anyMatch(label::equals);
         p.sendMessage(always ? msg("always-blocked", "&cThat command is disabled. Use &e/ah &cto sell items.")
+                    : vanilla ? msg("vanilla-blocked", "&cCommands are off in the vanilla world. Use &e/lobby &cto leave.")
                              : msg("blocked", "&cUnknown or blocked command."));
     }
 
@@ -55,8 +64,13 @@ public final class CmdLockPlugin extends JavaPlugin implements Listener {
     @EventHandler
     public void onCommandList(PlayerCommandSendEvent e) {
         boolean free = free(e.getPlayer());
-        e.getCommands().removeIf(c -> !lock.canRun(c, free));
+        boolean vanilla = vanilla(e.getPlayer());
+        e.getCommands().removeIf(c -> !lock.canRun(c, free, vanilla));
     }
+
+    /** Re-send the tab-complete list when someone enters or leaves a vanilla world. */
+    @EventHandler
+    public void onWorld(PlayerChangedWorldEvent e) { e.getPlayer().updateCommands(); }
 
     @Override public boolean onCommand(CommandSender s, Command c, String l, String[] args) {
         String sub = args.length == 0 ? "list" : args[0].toLowerCase(Locale.ROOT);

@@ -2,6 +2,11 @@
 health-multiplier: 2.0
 # How often to check inventories, in ticks (20 = 1 second)
 check-interval-ticks: 10
+# Worlds where DragonEgg does nothing (no container block, no health boost)
+ignored-worlds:
+  - vanilla
+  - vanilla_nether
+  - vanilla_the_end
 # Action bar messages (MiniMessage). Set one to "" to turn it off.
 messages:
   no-containers: "<red>The Dragon Egg can't go in containers."

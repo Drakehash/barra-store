@@ -9,10 +9,17 @@ import java.util.*;
 public final class Lock {
     private final Set<String> allowed = new HashSet<>();
     private final Set<String> alwaysBlocked = new HashSet<>();
+    private final Set<String> vanillaAllowed = new HashSet<>();
 
     public Lock(Collection<String> allowed, Collection<String> alwaysBlocked) {
+        this(allowed, alwaysBlocked, List.of());
+    }
+
+    /** @param vanillaAllowed the only commands non-ops may run in a vanilla world (e.g. lobby) */
+    public Lock(Collection<String> allowed, Collection<String> alwaysBlocked, Collection<String> vanillaAllowed) {
         for (String c : allowed) { String n = clean(c); if (!n.isEmpty()) this.allowed.add(n); }
         for (String c : alwaysBlocked) { String n = clean(c); if (!n.isEmpty()) this.alwaysBlocked.add(n); }
+        for (String c : vanillaAllowed) { String n = clean(c); if (!n.isEmpty()) this.vanillaAllowed.add(n); }
     }
 
     /** "/Essentials:MSG Bob hi" -> "msg". */
@@ -31,10 +38,14 @@ public final class Lock {
     public static String clean(String raw) { return raw == null ? "" : label(raw); }
 
     /** @param free true for ops / players with the bypass permission */
-    public boolean canRun(String typed, boolean free) {
+    public boolean canRun(String typed, boolean free) { return canRun(typed, free, false); }
+
+    /** @param vanilla the player is in a vanilla world: non-ops may only run vanilla-allowed commands there */
+    public boolean canRun(String typed, boolean free, boolean vanilla) {
         String l = label(typed);
         if (l.isEmpty()) return true;
         if (alwaysBlocked.contains(l)) return false;
-        return free || allowed.contains(l);
+        if (free) return true;
+        return vanilla ? vanillaAllowed.contains(l) : allowed.contains(l);
     }
 }

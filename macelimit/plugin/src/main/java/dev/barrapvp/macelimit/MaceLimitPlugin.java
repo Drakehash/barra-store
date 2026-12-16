@@ -45,10 +45,16 @@ public final class MaceLimitPlugin extends JavaPlugin implements Listener {
         return o;
     }
 
+    /** Vanilla worlds listed in ignored-worlds keep normal Minecraft mace enchanting. */
+    private boolean ignored(org.bukkit.World w) {
+        return w != null && getConfig().getStringList("ignored-worlds").stream().anyMatch(w.getName()::equalsIgnoreCase);
+    }
+
     private static boolean isMace(ItemStack i) { return i != null && i.getType() == Material.MACE; }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onAnvil(PrepareAnvilEvent e) {
+        if (ignored(e.getView().getPlayer().getWorld())) return;
         ItemStack result = e.getResult();
         if (result == null || result.getType().isAir() || result.getType() == Material.ENCHANTED_BOOK) return;
         ItemStack left = e.getInventory().getFirstItem();
@@ -59,7 +65,7 @@ public final class MaceLimitPlugin extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTablePreview(PrepareItemEnchantEvent e) {
-        if (!isMace(e.getItem())) return;
+        if (!isMace(e.getItem()) || ignored(e.getEnchanter().getWorld())) return;
         EnchantmentOffer[] offers = e.getOffers();
         for (EnchantmentOffer o : offers) {
             if (o == null || limits.allowedOnMace(o.getEnchantment().getKey().toString())) continue;
@@ -70,7 +76,7 @@ public final class MaceLimitPlugin extends JavaPlugin implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTable(EnchantItemEvent e) {
-        if (!isMace(e.getItem())) return;
+        if (!isMace(e.getItem()) || ignored(e.getEnchanter().getWorld())) return;
         Map<Enchantment, Integer> add = e.getEnchantsToAdd();
         add.keySet().removeIf(en -> !limits.allowedOnMace(en.getKey().toString()));
         if (add.isEmpty()) add.put(Enchantment.UNBREAKING, Math.max(1, Math.min(3, e.getLevelHint())));

@@ -5,3 +5,8 @@ allowed-on-mace:
   - minecraft:wind_burst
   - minecraft:mending
   - minecraft:unbreaking
+# Worlds where MaceLimit does nothing (normal Minecraft enchanting)
+ignored-worlds:
+  - vanilla
+  - vanilla_nether
+  - vanilla_the_end

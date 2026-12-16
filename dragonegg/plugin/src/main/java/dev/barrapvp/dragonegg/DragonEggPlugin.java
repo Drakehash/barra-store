@@ -64,7 +64,7 @@ public final class DragonEggPlugin extends JavaPlugin implements Listener {
         if (task != null) task.cancel();
         long every = Math.max(1, getConfig().getLong("check-interval-ticks", 10));
         task = Bukkit.getScheduler().runTaskTimer(this, () -> {
-            for (Player p : Bukkit.getOnlinePlayers()) setBoost(p, hasEgg(p));
+            for (Player p : Bukkit.getOnlinePlayers()) setBoost(p, !ignored(p.getWorld()) && hasEgg(p));
         }, 1L, every);
     }
 
@@ -102,7 +102,12 @@ public final class DragonEggPlugin extends JavaPlugin implements Listener {
 
     // ---------- containers ----------
 
-    private boolean bypass(Player p) { return p.hasPermission("dragonegg.bypass"); }
+    /** Bypass permission, or the player is in a vanilla world listed in ignored-worlds. */
+    private boolean bypass(Player p) { return p.hasPermission("dragonegg.bypass") || ignored(p.getWorld()); }
+
+    private boolean ignored(org.bukkit.World w) {
+        return w != null && getConfig().getStringList("ignored-worlds").stream().anyMatch(w.getName()::equalsIgnoreCase);
+    }
 
     private static boolean ownTop(InventoryView v) {
         InventoryType t = v.getTopInventory().getType();
@@ -138,16 +143,20 @@ public final class DragonEggPlugin extends JavaPlugin implements Listener {
 
     /** Hoppers, droppers and hopper minecarts moving an egg. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onMove(InventoryMoveItemEvent e) { if (isEgg(e.getItem())) e.setCancelled(true); }
+    public void onMove(InventoryMoveItemEvent e) {
+        if (isEgg(e.getItem()) && !(e.getSource().getLocation() != null && ignored(e.getSource().getLocation().getWorld()))) e.setCancelled(true);
+    }
 
     /** Hoppers and hopper minecarts sucking up a dropped egg. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onHopperPickup(InventoryPickupItemEvent e) { if (isEgg(e.getItem().getItemStack())) e.setCancelled(true); }
+    public void onHopperPickup(InventoryPickupItemEvent e) {
+        if (isEgg(e.getItem().getItemStack()) && !ignored(e.getItem().getWorld())) e.setCancelled(true);
+    }
 
     /** Allays and other mobs picking up a dropped egg. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onMobPickup(EntityPickupItemEvent e) {
-        if (!(e.getEntity() instanceof Player) && isEgg(e.getItem().getItemStack())) e.setCancelled(true);
+        if (!(e.getEntity() instanceof Player) && isEgg(e.getItem().getItemStack()) && !ignored(e.getEntity().getWorld())) e.setCancelled(true);
     }
 
     /** Decorated pots and shelves take items with a right-click. */

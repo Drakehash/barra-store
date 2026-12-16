@@ -14,6 +14,17 @@ always-blocked:
   - worth
   - eworth
 
+# Vanilla worlds: players who aren't op can ONLY use vanilla-allowed-commands here (not allowed-commands).
+# Ops can still use everything.
+vanilla-worlds:
+  - vanilla
+  - vanilla_nether
+  - vanilla_the_end
+vanilla-allowed-commands:
+  - lobby
+  - hub
+
 messages:
   blocked: "&cUnknown or blocked command."
   always-blocked: "&cThat command is disabled. Use &e/ah &cto sell items."
+  vanilla-blocked: "&cCommands are off in the vanilla world. Use &e/lobby &cto leave."

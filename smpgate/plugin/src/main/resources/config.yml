@@ -41,6 +41,11 @@ join-delay-ticks: 10
 # They have to use /lobby (which can't be used in combat).
 block-leaving-smp: true
 
+# Dying in the SMP (or vanilla world) without a bed or respawn anchor always respawns you at its
+# overworld spawn - stops Origins sending players to the Nether/End. Beds and anchors work normally.
+# Also stops Origins sending players who die in the lobby, duels or FFA into the SMP.
+fix-respawns: true
+
 # How long after a player-vs-player hit /lobby is blocked.
 combat-seconds: 15
 

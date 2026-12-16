@@ -19,6 +19,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -38,6 +39,8 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     private YamlConfiguration data;
     /** Players SmpGate itself is teleporting right now (their teleport is always allowed). */
     private final Set<UUID> moving = ConcurrentHashMap.newKeySet();
+    /** Where each player would have respawned before other plugins (Origins) changed it. */
+    private final Map<UUID, Location> plainRespawn = new ConcurrentHashMap<>();
     /** When each player last hit or was hit by another player. */
     private final Map<UUID, Long> lastPvp = new ConcurrentHashMap<>();
 
@@ -137,6 +140,7 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
         saveData();
         lastPvp.remove(p.getUniqueId());
         moving.remove(p.getUniqueId());
+        plainRespawn.remove(p.getUniqueId());
     }
 
     /**
@@ -191,6 +195,32 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     public void onDeath(PlayerDeathEvent e) {
         String r = realm(e.getEntity().getLocation());
         if (r != null) { data.set(spotKey(r, e.getEntity()), null); saveData(); }
+    }
+
+    // ---------- respawns ----------
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onRespawnFirst(PlayerRespawnEvent e) {
+        plainRespawn.put(e.getPlayer().getUniqueId(), e.getRespawnLocation().clone());
+    }
+
+    /**
+     * Origins (and similar plugins) send players without a bed to the Nether or another world's spawn.
+     * Dying in a realm without a bed or anchor: always back to that realm's overworld spawn (smp3, vanilla).
+     * Dying anywhere else: undo any change that would drop them into a realm.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onRespawnLast(PlayerRespawnEvent e) {
+        Location plain = plainRespawn.remove(e.getPlayer().getUniqueId());
+        if (!getConfig().getBoolean("fix-respawns", true) || e.isBedSpawn() || e.isAnchorSpawn()) return;
+        Location death = e.getPlayer().getLastDeathLocation();
+        String deathRealm = realm(death);
+        Location now = e.getRespawnLocation();
+        if (deathRealm != null) {
+            Location spawn = realmSpawn(deathRealm);
+            if (spawn != null && (now.getWorld() == null || !now.getWorld().equals(spawn.getWorld()))) e.setRespawnLocation(spawn);
+        } else if (plain != null && realm(now) != null && realm(plain) == null) {
+            e.setRespawnLocation(plain);
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

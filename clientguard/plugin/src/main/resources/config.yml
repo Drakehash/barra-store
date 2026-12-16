@@ -1,0 +1,50 @@
+# ClientGuard - kicks players using known cheat clients or cheat mods.
+#
+# It checks two things a client tells the server: its "brand" (vanilla, fabric, forge, lunarclient...)
+# and the mod channels its mods register. Many cheat clients hide both, so this only catches the
+# ones that don't. Grim (anticheat) catches cheating by what players actually do - run both.
+#
+# Matching ignores case, spaces, dashes and underscores, and matches anywhere in the name
+# ("meteor" catches "Meteor-Client"). Check what someone is using with /clientguard check <player>.
+
+blocked-brands:
+  - meteor
+  - wurst
+  - liquidbounce
+  - aristois
+  - impact
+  - rusherhack
+  - futureclient
+  - thunderhack
+  - bleachhack
+  - inertia
+  - sigma
+  - doomsday
+  - prestige
+  - konas
+  - salhack
+  - kamiblue
+  - lambda
+
+blocked-channels:
+  - meteor
+  - wurst
+  - liquidbounce
+  - aristois
+  - rusherhack
+  - thunderhack
+  - bleachhack
+  - baritone
+  - freecam
+
+# Log every player's client brand to the console when they join
+log-brands: true
+
+kick-message: "<red><bold>Kicked</bold></red>\n<gray>Cheat clients and cheat mods aren't allowed on BarraPVP.</gray>"
+
+# Sent to staff with clientguard.alerts (ops by default). <player> and <reason> are filled in.
+staff-alert: "<dark_red>[ClientGuard]</dark_red> <gold><player></gold> <gray>was kicked for</gray> <white><reason></white>"
+
+# Extra console commands to run when someone is caught, e.g. a temp ban:
+#   - "tempban <player> 1d Cheat client"
+extra-commands: []

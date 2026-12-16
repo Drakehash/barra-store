@@ -1,0 +1,17 @@
+name: Bounty
+version: ${project.version}
+main: dev.barrapvp.bounty.BountyPlugin
+api-version: '1.21'
+softdepend: [Vault, Essentials]
+description: Player bounties paid with server money, with a sidebar leaderboard.
+commands:
+  bounty:
+    description: Place or check bounties
+    usage: /bounty <player> <amount>
+    aliases: [bounties]
+    permission: bounty.use
+permissions:
+  bounty.use:
+    default: true
+  bounty.admin:
+    default: op

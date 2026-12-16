@@ -165,6 +165,22 @@ jobs:
           name: OpLock
           path: oplock/plugin/target/OpLock.jar
 
+  bounty:
+    name: Build the Bounty plugin
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn -B -f bounty/plugin/pom.xml package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bounty
+          path: bounty/plugin/target/Bounty.jar
+
   site:
     name: Test the website
     runs-on: ubuntu-latest

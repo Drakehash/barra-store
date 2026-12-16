@@ -1,0 +1,67 @@
+# Worlds where bounties can be claimed (kill the player here) and where the sidebar shows.
+# Duels/FFA aren't listed, so bounties can't be farmed there.
+worlds:
+  - smp3
+  - smp3_nether
+  - smp3_the_end
+  - underworld
+  - the_depths
+# Smallest bounty a player can place
+min-amount: 100
+# How many bounties /bounty top shows in chat
+chat-top: 10
+
+sidebar:
+  enabled: true
+  # How often it refreshes, in ticks (20 = 1 second)
+  update-ticks: 20
+  # How many bounties the sidebar shows (max 6)
+  top: 5
+  title: "<gradient:#ff3b3b:#ffb000><bold>  BOUNTIES  </bold></gradient>"
+  # Top to bottom. {top} is replaced by the leaderboard rows.
+  # <cash> = the player's money, <mybounty> = the bounty on them
+  layout:
+    - ""
+    - " <gray>Cash</gray> <dark_gray>»</dark_gray> <green><bold>$<cash></bold></green>"
+    - "<dark_gray><st>                          </st>"
+    - " <gold><bold>Top Bounties</bold></gold>"
+    - "{top}"
+    - "<dark_gray><st>                          </st>"
+    - " <gray>On you</gray> <dark_gray>»</dark_gray> <red>$<mybounty></red>"
+    - ""
+    - "<#6f6f6f>barrapvp.g.akliz.net"
+  entry: " <rank><pos>. <white><player></white> <red>$<amount></red>"
+  # Colour of the #1, #2, #3... numbers
+  rank-colours:
+    - "<#FFD700>"
+    - "<#D9D9D9>"
+    - "<#CD7F32>"
+    - "<gray>"
+    - "<gray>"
+    - "<gray>"
+    - "<gray>"
+    - "<gray>"
+  you-mark: " <yellow>(you)</yellow>"
+  empty: " <gray><i>No bounties yet</i></gray>"
+
+messages:
+  prefix: "<dark_red><bold>BOUNTY</bold></dark_red> <dark_gray>»</dark_gray> "
+  usage: "<gray>/bounty <player> <amount></gray> <dark_gray>|</dark_gray> <gray>/bounty top</gray> <dark_gray>|</dark_gray> <gray>/bounty check <player></gray> <dark_gray>|</dark_gray> <gray>/bounty toggle</gray>"
+  placed: "<gold><placer></gold> <gray>put</gray> <red>$<amount></red> <gray>on</gray> <gold><player></gold><gray>'s head! Total:</gray> <red>$<total></red>"
+  claimed: "<gold><killer></gold> <gray>killed</gray> <gold><player></gold> <gray>and claimed the</gray> <red>$<amount></red> <gray>bounty!</gray>"
+  check: "<gold><player></gold> <gray>has a</gray> <red>$<amount></red> <gray>bounty.</gray>"
+  check-none: "<gold><player></gold> <gray>has no bounty.</gray>"
+  top-header: "<gold><bold>Top Bounties</bold></gold>"
+  top-line: "  <yellow><pos>.</yellow> <white><player></white> <dark_gray>-</dark_gray> <red>$<amount></red>"
+  top-empty: "<gray>No bounties yet.</gray>"
+  unknown-player: "<red>No player called <player> has joined before.</red>"
+  not-self: "<red>You can't put a bounty on yourself.</red>"
+  too-low: "<red>The minimum bounty is $<min>.</red>"
+  not-enough: "<red>You don't have $<amount>.</red>"
+  no-economy: "<red>The economy isn't available right now.</red>"
+  players-only: "<red>Only players can place bounties.</red>"
+  no-permission: "<red>You don't have permission.</red>"
+  removed: "<gray>Removed the</gray> <red>$<amount></red> <gray>bounty on</gray> <gold><player></gold><gray>.</gray>"
+  reloaded: "<green>Bounty config reloaded.</green>"
+  sidebar-on: "<gray>Bounty sidebar</gray> <green>on</green><gray>.</gray>"
+  sidebar-off: "<gray>Bounty sidebar</gray> <red>off</red><gray>.</gray>"

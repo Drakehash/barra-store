@@ -46,6 +46,10 @@ block-leaving-smp: true
 # Also stops Origins sending players who die in the lobby, duels or FFA into the SMP.
 fix-respawns: true
 
+# Always let players take armor off / put it on in their own inventory, even in combat
+# (overrides combat-tag plugins that block it). Curse of Binding still works.
+allow-armor-in-combat: true
+
 # How long after a player-vs-player hit /lobby is blocked.
 combat-seconds: 15
 

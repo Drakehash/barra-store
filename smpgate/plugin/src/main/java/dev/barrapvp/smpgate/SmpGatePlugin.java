@@ -20,6 +20,12 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCreativeEvent;
+import org.bukkit.event.inventory.InventoryType;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -222,6 +228,35 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
             e.setRespawnLocation(plain);
         }
     }
+
+    // ---------- armor in combat ----------
+    /**
+     * Some plugins (combat tags) stop players taking armor off or putting it on during combat.
+     * This runs last and lets armor moves in the player's own inventory go through anyway.
+     * Curse of Binding is still respected, and nothing else (chests, GUIs, creative) is touched.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onArmorClick(InventoryClickEvent e) {
+        if (!e.isCancelled() || !getConfig().getBoolean("allow-armor-in-combat", true)) return;
+        if (e instanceof InventoryCreativeEvent || !(e.getWhoClicked() instanceof Player p)) return;
+        if (e.getView().getTopInventory().getType() != InventoryType.CRAFTING) return;   // only their own inventory screen
+        if (!(e.getClickedInventory() instanceof PlayerInventory)) return;
+        ItemStack current = e.getCurrentItem();
+        boolean armorSlot = e.getSlotType() == InventoryType.SlotType.ARMOR;
+        boolean shiftArmorOn = e.isShiftClick() && isArmor(current);
+        if (!armorSlot && !shiftArmorOn) return;
+        if (cursed(current) || cursed(e.getCursor())) return;
+        e.setCancelled(false);
+    }
+
+    private static boolean isArmor(ItemStack i) {
+        if (i == null) return false;
+        String n = i.getType().name();
+        return n.endsWith("_HELMET") || n.endsWith("_CHESTPLATE") || n.endsWith("_LEGGINGS") || n.endsWith("_BOOTS")
+            || n.equals("ELYTRA") || n.equals("TURTLE_HELMET") || n.equals("CARVED_PUMPKIN");
+    }
+
+    private static boolean cursed(ItemStack i) { return i != null && i.containsEnchantment(Enchantment.BINDING_CURSE); }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent e) {

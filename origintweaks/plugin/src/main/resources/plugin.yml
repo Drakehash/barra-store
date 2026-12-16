@@ -1,0 +1,14 @@
+name: OriginTweaks
+version: ${project.version}
+main: dev.barrapvp.origintweaks.OriginTweaksPlugin
+api-version: '1.21'
+softdepend: [Origins-Reborn, Origins-Fantasy]
+description: Per-origin tweaks (dwarfs take double fall damage).
+commands:
+  origintweaks:
+    description: Check a player's origin or reload
+    usage: /origintweaks check <player> | reload
+    permission: origintweaks.admin
+permissions:
+  origintweaks.admin:
+    default: op

@@ -1,0 +1,14 @@
+# OriginTweaks - extra changes for Origins-Reborn / Origins-Fantasy origins.
+
+# Fall damage multiplier per origin (use the origin's file name, e.g. dwarf for dwarf.json).
+# 2.0 = double fall damage, 0.5 = half, 0 = none.
+fall-damage-multiplier:
+  dwarf: 2.0
+
+# Only apply in these worlds (where Origins is turned on). Leave empty [] for every world.
+worlds:
+  - smp3
+  - smp3_nether
+  - smp3_the_end
+  - underworld
+  - the_depths

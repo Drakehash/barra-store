@@ -9,6 +9,10 @@ commands:
     description: Go back to where you left the SMP.
     usage: /smp
     permission: smpgate.use
+  vanilla:
+    description: Go back to where you left the vanilla world.
+    usage: /vanilla
+    permission: smpgate.use
   lobby:
     description: Go to the lobby (not while in combat).
     usage: /lobby
@@ -20,7 +24,7 @@ commands:
     permission: smpgate.admin
 permissions:
   smpgate.use:
-    description: Use /smp and /lobby.
+    description: Use /smp, /vanilla and /lobby.
     default: true
   smpgate.admin:
     description: Use /smpgate.

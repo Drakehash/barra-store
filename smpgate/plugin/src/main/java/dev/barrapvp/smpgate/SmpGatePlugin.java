@@ -29,6 +29,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public final class SmpGatePlugin extends JavaPlugin implements Listener {
     private Gate gate;
+    /** realm name -> its worlds in order (the first one is where /smp, /vanilla... send new players) */
+    private final Map<String, List<String>> realms = new LinkedHashMap<>();
+    private final Map<String, String> realmNames = new HashMap<>();
     private Location lobby;
     private boolean joinToLobby, blockLeaving;
     private File dataFile;
@@ -47,16 +50,27 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     }
 
     @Override public void onDisable() {
-        for (Player p : getServer().getOnlinePlayers()) if (inSmp(p.getLocation())) saveSpot(p, p.getLocation());
+        for (Player p : getServer().getOnlinePlayers()) saveSpot(p, p.getLocation());
         saveData();
     }
 
     private void load() {
         reloadConfig();
+        realms.clear(); realmNames.clear();
         List<String> worlds = new ArrayList<>();
         worlds.add(getConfig().getString("smp-world", "smp3"));
         worlds.addAll(getConfig().getStringList("linked-worlds"));
-        gate = new Gate(worlds, getConfig().getLong("combat-seconds", 15) * 1000L);
+        realms.put("smp", worlds);
+        realmNames.put("smp", "the SMP");
+        var sec = getConfig().getConfigurationSection("realms");
+        if (sec != null) for (String key : sec.getKeys(false)) {
+            String k = key.toLowerCase(Locale.ROOT);
+            List<String> w = sec.getStringList(key + ".worlds");
+            if (k.equals("smp") || w.isEmpty()) continue;
+            realms.put(k, w);
+            realmNames.put(k, sec.getString(key + ".name", key));
+        }
+        gate = new Gate(realms, getConfig().getLong("combat-seconds", 15) * 1000L);
         lobby = getConfig().getLocation("lobby");
         joinToLobby = getConfig().getBoolean("join-at-lobby", true);
         blockLeaving = getConfig().getBoolean("block-leaving-smp", true);
@@ -66,16 +80,28 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
         return ChatColor.translateAlternateColorCodes('&', getConfig().getString("messages." + key, def));
     }
 
-    private boolean inSmp(Location l) { return l != null && l.getWorld() != null && gate.inSmp(l.getWorld().getName()); }
+    /** The realm a location is in (smp, vanilla...), or null for the lobby and other worlds. */
+    private String realm(Location l) { return l == null || l.getWorld() == null ? null : gate.realm(l.getWorld().getName()); }
 
-    // ---------- saved spots ----------
-    private void saveSpot(Player p, Location l) {
-        data.set(p.getUniqueId().toString(), l.clone());
+    private String realmName(String realm) { return realmNames.getOrDefault(realm, realm); }
+
+    private String fill(String text, String realm) { return text.replace("{realm}", realmName(realm)); }
+
+    // ---------- saved spots (one per realm) ----------
+    /** The SMP keeps the old spots.yml layout so existing saved spots still work. */
+    private static String spotKey(String realm, Player p) {
+        return "smp".equals(realm) ? p.getUniqueId().toString() : "spots." + realm + "." + p.getUniqueId();
     }
 
-    private Location spot(Player p) {
-        Location l = data.getLocation(p.getUniqueId().toString());
-        return (l != null && l.getWorld() != null) ? l : null;
+    /** Remembers where the player is, in whichever realm they're in. */
+    private void saveSpot(Player p, Location l) {
+        String r = realm(l);
+        if (r != null) data.set(spotKey(r, p), l.clone());
+    }
+
+    private Location spot(Player p, String realm) {
+        Location l = data.getLocation(spotKey(realm, p));
+        return (l != null && l.getWorld() != null && realm.equals(realm(l))) ? l : null;
     }
 
     private void saveData() {
@@ -87,47 +113,53 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
         p.teleportAsync(to).whenComplete((ok, err) -> moving.remove(p.getUniqueId()));
     }
 
-    private Location smpSpawn() {
-        World w = Bukkit.getWorld(getConfig().getString("smp-world", "smp3"));
-        return w == null ? null : w.getSpawnLocation().add(0.5, 0, 0.5);
+    private Location realmSpawn(String realm) {
+        List<String> w = realms.get(realm);
+        World world = w == null || w.isEmpty() ? null : Bukkit.getWorld(w.get(0));
+        return world == null ? null : world.getSpawnLocation().add(0.5, 0, 0.5);
     }
 
     // ---------- events ----------
-    /** Where the player logged out: true if it was inside the SMP worlds. */
-    private boolean leftInSmp(Player p) { return data.getBoolean("left-in-smp." + p.getUniqueId(), false); }
+    /** The realm the player logged out in, or null if they logged out in the lobby or elsewhere. */
+    private String leftIn(Player p) {
+        String r = data.getString("left-in." + p.getUniqueId());
+        if (r != null) return r;
+        return data.getBoolean("left-in-smp." + p.getUniqueId(), false) ? "smp" : null;   // older SmpGate
+    }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        boolean inside = inSmp(p.getLocation());
-        if (inside) saveSpot(p, p.getLocation());
-        data.set("left-in-smp." + p.getUniqueId(), inside ? true : null);
+        String r = realm(p.getLocation());
+        saveSpot(p, p.getLocation());
+        data.set("left-in." + p.getUniqueId(), r);
+        data.set("left-in-smp." + p.getUniqueId(), null);
         saveData();
         lastPvp.remove(p.getUniqueId());
         moving.remove(p.getUniqueId());
     }
 
     /**
-     * Joining: players who logged out inside the SMP go back to the exact spot they left.
+     * Joining: players who logged out inside the SMP (or another realm) go back to the exact spot they left.
      * Everyone else (and first-time players) goes to the lobby.
      * It runs a little after joining so other join plugins (EssentialsSpawn, Multiverse) can't override it.
      */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        boolean backToSmp = leftInSmp(p);
-        Location spot = backToSmp ? spot(p) : null;
-        if (!backToSmp && inSmp(p.getLocation())) saveSpot(p, p.getLocation());   // server stopped before they quit
+        String backTo = leftIn(p);
+        Location spot = backTo != null ? spot(p, backTo) : null;
+        if (backTo == null) saveSpot(p, p.getLocation());   // server stopped before they quit
         if (!joinToLobby) return;
         long delay = Math.max(1, getConfig().getLong("join-delay-ticks", 10));
         getServer().getScheduler().runTaskLater(this, () -> {
             if (!p.isOnline()) return;
-            if (backToSmp && spot != null && inSmp(spot)) {
+            if (spot != null) {
                 if (!sameBlock(p.getLocation(), spot)) move(p, spot);
                 return;
             }
             if (lobby == null || lobby.getWorld() == null) return;
-            if (inSmp(p.getLocation())) saveSpot(p, p.getLocation());
+            saveSpot(p, p.getLocation());
             move(p, lobby);
         }, delay);
     }
@@ -149,14 +181,16 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
             p.sendMessage(msg("use-lobby", "&cYou can't teleport out of the SMP. Use &e/lobby &cto leave."));
             return;
         }
-        // leaving the SMP some allowed way: remember where they were
-        if (inSmp(from) && !inSmp(to)) saveSpot(p, from);
+        // leaving a realm some allowed way: remember where they were
+        String fromRealm = realm(from);
+        if (fromRealm != null && !fromRealm.equals(realm(to))) saveSpot(p, from);
     }
 
-    /** Dying in the SMP forgets the old spot, so /smp uses their bed (or the SMP spawn) like a normal respawn. */
+    /** Dying in a realm forgets the old spot there, so /smp (/vanilla) uses their bed or the spawn like a normal respawn. */
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDeath(PlayerDeathEvent e) {
-        if (inSmp(e.getEntity().getLocation())) { data.set(e.getEntity().getUniqueId().toString(), null); saveData(); }
+        String r = realm(e.getEntity().getLocation());
+        if (r != null) { data.set(spotKey(r, e.getEntity()), null); saveData(); }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -174,8 +208,8 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     @Override public boolean onCommand(CommandSender s, Command cmd, String label, String[] args) {
         switch (cmd.getName().toLowerCase(Locale.ROOT)) {
             case "lobby" -> lobbyCommand(s);
-            case "smp" -> smpCommand(s);
-            default -> adminCommand(s, args);
+            case "smpgate" -> adminCommand(s, args);
+            default -> realmCommand(s, cmd.getName().toLowerCase(Locale.ROOT));   // /smp, /vanilla...
         }
         return true;
     }
@@ -183,29 +217,38 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     private void lobbyCommand(CommandSender s) {
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return; }
         if (lobby == null || lobby.getWorld() == null) { p.sendMessage(msg("no-lobby", "&cThe lobby hasn't been set yet.")); return; }
-        long left = gate.combatLeft(lastPvp.getOrDefault(p.getUniqueId(), 0L), System.currentTimeMillis());
-        if (left > 0 && !p.hasPermission("smpgate.bypass")) {
-            p.sendMessage(msg("in-combat", "&cYou're in combat! Wait &e{s}s&c.").replace("{s}", String.valueOf(Gate.secondsUp(left))));
-            return;
-        }
-        if (inSmp(p.getLocation())) { saveSpot(p, p.getLocation()); saveData(); }
+        if (inCombat(p)) return;
+        saveSpot(p, p.getLocation()); saveData();
         move(p, lobby);
-        p.sendMessage(msg("to-lobby", "&aSent to the lobby. Use &e/smp &ato go back."));
+        p.sendMessage(msg("to-lobby", "&aSent to the lobby."));
     }
 
-    private void smpCommand(CommandSender s) {
+    /** True (and tells them) if they were in PvP too recently to leave. */
+    private boolean inCombat(Player p) {
+        long left = gate.combatLeft(lastPvp.getOrDefault(p.getUniqueId(), 0L), System.currentTimeMillis());
+        if (left <= 0 || p.hasPermission("smpgate.bypass")) return false;
+        p.sendMessage(msg("in-combat", "&cYou're in combat! Wait &e{s}s&c.").replace("{s}", String.valueOf(Gate.secondsUp(left))));
+        return true;
+    }
+
+    /** /smp, /vanilla...: back to the exact spot they left that realm, or their bed / the realm spawn the first time. */
+    private void realmCommand(CommandSender s, String realm) {
         if (!(s instanceof Player p)) { s.sendMessage("Players only."); return; }
-        if (inSmp(p.getLocation())) { p.sendMessage(msg("already-in-smp", "&eYou're already in the SMP.")); return; }
-        Location to = spot(p);
-        boolean first = to == null || !inSmp(to);
+        if (!realms.containsKey(realm)) { s.sendMessage(ChatColor.RED + "Add a '" + realm + "' realm to SmpGate's config.yml first."); return; }
+        String here = realm(p.getLocation());
+        if (realm.equals(here)) { p.sendMessage(fill(msg("already-in-realm", "&eYou're already in {realm}."), realm)); return; }
+        if (here != null && inCombat(p)) return;          // switching straight from another realm counts as leaving it
+        Location to = spot(p, realm);
+        boolean first = to == null;
         if (first) {
             Location bed = null;
             try { bed = p.getRespawnLocation(); } catch (Throwable ignored) { }
-            to = inSmp(bed) ? bed : smpSpawn();
+            to = realm.equals(realm(bed)) ? bed : realmSpawn(realm);
         }
-        if (to == null) { p.sendMessage(msg("no-smp-world", "&cThe SMP world isn't loaded.")); return; }
+        if (to == null) { p.sendMessage(fill(msg("no-realm-world", "&c{realm} isn't loaded."), realm)); return; }
+        saveSpot(p, p.getLocation()); saveData();
         move(p, to);
-        p.sendMessage(first ? msg("first-smp", "&aWelcome to the SMP!") : msg("back-to-smp", "&aBack where you left off."));
+        p.sendMessage(fill(first ? msg("first-realm", "&aWelcome to {realm}!") : msg("back-to-realm", "&aBack where you left off in {realm}."), realm));
     }
 
     private void adminCommand(CommandSender s, String[] args) {
@@ -235,6 +278,8 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
                 s.sendMessage(ChatColor.GRAY + "  SMP world: " + ChatColor.WHITE + getConfig().getString("smp-world")
                     + (Bukkit.getWorld(getConfig().getString("smp-world", "")) == null ? ChatColor.RED + " (not loaded)" : ""));
                 s.sendMessage(ChatColor.GRAY + "  Linked worlds: " + ChatColor.WHITE + getConfig().getStringList("linked-worlds"));
+                for (Map.Entry<String, List<String>> r : realms.entrySet())
+                    if (!r.getKey().equals("smp")) s.sendMessage(ChatColor.GRAY + "  /" + r.getKey() + ": " + ChatColor.WHITE + r.getValue());
                 s.sendMessage(ChatColor.GRAY + "  Lobby: " + ChatColor.WHITE + (lobby == null || lobby.getWorld() == null ? "not set (/smpgate setlobby)"
                     : lobby.getWorld().getName() + " " + lobby.getBlockX() + " " + lobby.getBlockY() + " " + lobby.getBlockZ()));
                 s.sendMessage(ChatColor.GRAY + "  Join at lobby: " + joinToLobby + ", block leaving SMP: " + blockLeaving);

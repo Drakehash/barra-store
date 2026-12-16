@@ -21,6 +21,7 @@ test("SmpGate config, messages and commands line up", () => {
   for (const k of [...src.matchAll(/msg\("([a-z-]+)"/g)].map(m => m[1]))
     assert.match(cfg, new RegExp("^  " + k + ":", "m"), "message " + k + " missing");
   const yml = fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8");
-  for (const c of ["smp", "lobby", "smpgate"]) assert.match(yml, new RegExp("\\n  " + c + ":"), c);
+  assert.match(cfg, /realms:\n  vanilla:\n    name: .*\n    worlds:\n      - vanilla\n/, "vanilla realm");
+  for (const c of ["smp", "vanilla", "lobby", "smpgate"]) assert.match(yml, new RegExp("\\n  " + c + ":"), c);
   assert.match(yml, /main: dev\.barrapvp\.smpgate\.SmpGatePlugin/);
 });

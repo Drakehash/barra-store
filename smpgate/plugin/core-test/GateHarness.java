@@ -20,6 +20,12 @@ public class GateHarness {
         check(g.combatLeft(10000, 30000) == 0, "combat over");
         check(Gate.secondsUp(4001) == 5 && Gate.secondsUp(5000) == 5 && Gate.secondsUp(0) == 0, "seconds round up");
         check(new Gate(List.of("x"), -5).combatLeft(100, 100) == 0, "negative combat time treated as 0");
+        Gate m = new Gate(Map.of("smp", List.of("smp3", "underworld"), "vanilla", List.of("vanilla", "vanilla_nether")), 15000);
+        check("vanilla".equals(m.realm("Vanilla_Nether")) && "smp".equals(m.realm("underworld")) && m.realm("spawn_void") == null, "realms");
+        check(m.inSmp("smp3") && !m.inSmp("vanilla") && m.inRealm("vanilla"), "inSmp only means the SMP");
+        check(m.blockLeaving("vanilla", "spawn_void", false, false) && m.blockLeaving("vanilla", "smp3", false, false)
+            && m.blockLeaving("smp3", "vanilla", false, false), "can't teleport out of vanilla or between realms");
+        check(!m.blockLeaving("vanilla", "vanilla_nether", false, false) && !m.blockLeaving("vanilla", "smp3", true, false), "portals inside vanilla and /smp itself allowed");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
     }
 }

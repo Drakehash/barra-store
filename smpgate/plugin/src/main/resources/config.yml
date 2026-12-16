@@ -1,5 +1,5 @@
-# SmpGate - players join at the lobby, /smp takes them back to where they left the SMP,
-# and nothing except /lobby can teleport them out of the SMP worlds.
+# SmpGate - players join at the lobby, /smp (and /vanilla) take them back to where they left,
+# and nothing except /lobby can teleport them out of the SMP or vanilla worlds.
 #
 # Inventories: Multiverse-Inventories handles them. Put the lobby world in a DIFFERENT group from the
 # SMP worlds, and players get their SMP inventory back exactly as they left it when they /smp.
@@ -14,6 +14,17 @@ linked-worlds:
   - smp3_the_end
   - underworld
   - the_depths
+
+# More places that work like the SMP: their own command (/vanilla), players go back to where they
+# left, rejoin there if they logged out there, and can only leave with /lobby.
+# The command must also be in plugin.yml (vanilla already is).
+realms:
+  vanilla:
+    name: "the Vanilla world"
+    worlds:
+      - vanilla
+      - vanilla_nether
+      - vanilla_the_end
 
 # Set in game: stand there and run /smpgate setlobby
 lobby: null
@@ -36,9 +47,9 @@ combat-seconds: 15
 messages:
   use-lobby: "&cYou can't teleport out of the SMP. Use &e/lobby &cto leave."
   in-combat: "&cYou're in combat! Wait &e{s}s&c."
-  to-lobby: "&aSent to the lobby. Use &e/smp &ato go back."
-  back-to-smp: "&aBack where you left off."
-  first-smp: "&aWelcome to the SMP!"
-  already-in-smp: "&eYou're already in the SMP."
+  to-lobby: "&aSent to the lobby."
+  back-to-realm: "&aBack where you left off in {realm}."
+  first-realm: "&aWelcome to {realm}!"
+  already-in-realm: "&eYou're already in {realm}."
   no-lobby: "&cThe lobby hasn't been set yet."
-  no-smp-world: "&cThe SMP world isn't loaded."
+  no-realm-world: "&c{realm} isn't loaded."

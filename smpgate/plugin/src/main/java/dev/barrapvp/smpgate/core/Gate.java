@@ -2,27 +2,46 @@ package dev.barrapvp.smpgate.core;
 
 import java.util.*;
 
-/** The rules for leaving the SMP and using /lobby. Pure Java so it can be tested without a server. */
+/**
+ * The rules for leaving a realm (the SMP, the vanilla world...) and using /lobby.
+ * A realm is a main world plus its linked worlds (nether, end...). Pure Java so it can be tested without a server.
+ */
 public final class Gate {
-    private final Set<String> smpWorlds = new HashSet<>();
+    /** world name (lower case) -> realm name */
+    private final Map<String, String> realmOf = new HashMap<>();
     private final long combatMillis;
 
-    /** @param smpWorlds the SMP world and its linked worlds (nether, end, underworld...) */
+    /** One realm called "smp". @param smpWorlds the SMP world and its linked worlds */
     public Gate(Collection<String> smpWorlds, long combatMillis) {
-        for (String w : smpWorlds) if (w != null && !w.isBlank()) this.smpWorlds.add(w.toLowerCase(Locale.ROOT));
+        this(Map.of("smp", smpWorlds), combatMillis);
+    }
+
+    /** @param realms realm name -> its worlds. A world listed in two realms belongs to the first one. */
+    public Gate(Map<String, ? extends Collection<String>> realms, long combatMillis) {
+        for (Map.Entry<String, ? extends Collection<String>> r : new TreeMap<>(realms).entrySet())
+            for (String w : r.getValue())
+                if (w != null && !w.isBlank()) realmOf.putIfAbsent(w.toLowerCase(Locale.ROOT), r.getKey());
         this.combatMillis = Math.max(0, combatMillis);
     }
 
-    public boolean inSmp(String world) { return world != null && smpWorlds.contains(world.toLowerCase(Locale.ROOT)); }
+    /** The realm a world belongs to, or null (lobby, ffa, duels...). */
+    public String realm(String world) { return world == null ? null : realmOf.get(world.toLowerCase(Locale.ROOT)); }
+
+    /** Inside any realm. */
+    public boolean inRealm(String world) { return realm(world) != null; }
+
+    /** Inside the "smp" realm. */
+    public boolean inSmp(String world) { return "smp".equals(realm(world)); }
 
     /**
-     * Should a teleport be stopped? Only teleports that leave the SMP worlds are stopped,
-     * unless SmpGate itself is doing it (/lobby) or the player can bypass.
-     * Portals and ender pearls inside the SMP never leave it, so they're never stopped.
+     * Should a teleport be stopped? Teleports that leave a realm (to the lobby, another world or another realm)
+     * are stopped, unless SmpGate itself is doing it (/lobby, /smp, /vanilla) or the player can bypass.
+     * Portals and pearls inside a realm never leave it, so they're never stopped.
      */
     public boolean blockLeaving(String fromWorld, String toWorld, boolean byGate, boolean bypass) {
         if (byGate || bypass) return false;
-        return inSmp(fromWorld) && !inSmp(toWorld);
+        String from = realm(fromWorld);
+        return from != null && !from.equals(realm(toWorld));
     }
 
     /** Milliseconds left before /lobby can be used, 0 if it can be used now. */

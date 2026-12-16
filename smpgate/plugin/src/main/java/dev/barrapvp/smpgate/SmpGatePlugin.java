@@ -47,6 +47,8 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     private final Set<UUID> moving = ConcurrentHashMap.newKeySet();
     /** Where each player would have respawned before other plugins (Origins) changed it. */
     private final Map<UUID, Location> plainRespawn = new ConcurrentHashMap<>();
+    /** Realm a player died in without a bed/anchor, checked again just after they respawn. */
+    private final Map<UUID, String> checkAfterRespawn = new ConcurrentHashMap<>();
     /** When each player last hit or was hit by another player. */
     private final Map<UUID, Long> lastPvp = new ConcurrentHashMap<>();
 
@@ -147,6 +149,7 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
         lastPvp.remove(p.getUniqueId());
         moving.remove(p.getUniqueId());
         plainRespawn.remove(p.getUniqueId());
+        checkAfterRespawn.remove(p.getUniqueId());
     }
 
     /**
@@ -217,13 +220,19 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawnLast(PlayerRespawnEvent e) {
         Location plain = plainRespawn.remove(e.getPlayer().getUniqueId());
+        checkAfterRespawn.remove(e.getPlayer().getUniqueId());
         if (!getConfig().getBoolean("fix-respawns", true) || e.isBedSpawn() || e.isAnchorSpawn()) return;
         Location death = e.getPlayer().getLastDeathLocation();
         String deathRealm = realm(death);
         Location now = e.getRespawnLocation();
         if (deathRealm != null) {
             Location spawn = realmSpawn(deathRealm);
-            if (spawn != null && (now.getWorld() == null || !now.getWorld().equals(spawn.getWorld()))) e.setRespawnLocation(spawn);
+            if (spawn != null && (now.getWorld() == null || !now.getWorld().equals(spawn.getWorld()))) {
+                getLogger().info("Respawn fix: " + e.getPlayer().getName() + " died in " + death.getWorld().getName()
+                    + " with no bed; was going to " + (now.getWorld() == null ? "?" : now.getWorld().getName()) + ", sending to " + spawn.getWorld().getName());
+                e.setRespawnLocation(spawn);
+            }
+            checkAfterRespawn.put(e.getPlayer().getUniqueId(), deathRealm);
         } else if (plain != null && realm(now) != null && realm(plain) == null) {
             e.setRespawnLocation(plain);
         }
@@ -257,6 +266,21 @@ public final class SmpGatePlugin extends JavaPlugin implements Listener {
     }
 
     private static boolean cursed(ItemStack i) { return i != null && i.containsEnchantment(Enchantment.BINDING_CURSE); }
+
+    /** Backup: if anything moved them after the respawn (another plugin, a late teleport), put them right. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPostRespawn(com.destroystokyo.paper.event.player.PlayerPostRespawnEvent e) {
+        Player p = e.getPlayer();
+        String r = checkAfterRespawn.remove(p.getUniqueId());
+        if (r == null) return;
+        getServer().getScheduler().runTaskLater(this, () -> {
+            if (!p.isOnline()) return;
+            Location spawn = realmSpawn(r);
+            if (spawn == null || p.getWorld().equals(spawn.getWorld())) return;
+            getLogger().info("Respawn fix (late): " + p.getName() + " was moved to " + p.getWorld().getName() + " after respawning, sending to " + spawn.getWorld().getName());
+            move(p, spawn);
+        }, 5L);
+    }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPvp(EntityDamageByEntityEvent e) {

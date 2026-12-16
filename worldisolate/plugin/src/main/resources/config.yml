@@ -1,0 +1,18 @@
+# WorldIsolate - the plugins below act as if these worlds don't exist.
+# They never hear about anything that happens here (breaking/placing blocks, portals, PvP, items, chat...),
+# so their rules and changes don't apply, and their commands can't be used here.
+
+worlds:
+  - vanilla
+  - vanilla_nether
+  - vanilla_the_end
+
+# Plugin names exactly as shown in /plugins. Add more to make the vanilla world even more vanilla,
+# e.g. FasterHoppers, FasterCrystals, MaceCD, InfiniteVillagerTrading, VillagerReroll, GappleLimit.
+plugins:
+  - SMPEssentials
+
+# Block the listed plugins' commands (like /smpe) in these worlds.
+# Players with worldisolate.bypass (ops by default) can still use them.
+block-commands: true
+message: "&cThat doesn't work in the vanilla world."

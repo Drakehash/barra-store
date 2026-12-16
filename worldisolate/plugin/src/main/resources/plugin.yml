@@ -1,0 +1,17 @@
+name: WorldIsolate
+version: ${project.version}
+main: dev.barrapvp.worldisolate.WorldIsolatePlugin
+api-version: '1.21'
+description: Switches chosen plugins off in chosen worlds (the vanilla world).
+softdepend: [SMPEssentials, FasterHoppers, FasterCrystals, MaceCD, InfiniteVillagerTrading, VillagerReroll, GappleLimit]
+commands:
+  worldisolate:
+    description: Show what's isolated, or reload
+    usage: /worldisolate [reload]
+    permission: worldisolate.admin
+permissions:
+  worldisolate.admin:
+    default: op
+  worldisolate.bypass:
+    description: Use isolated plugins' commands in isolated worlds
+    default: op

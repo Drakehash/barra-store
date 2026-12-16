@@ -37,12 +37,14 @@ public final class BountyPlugin extends JavaPlugin implements Listener, TabCompl
     private VaultEco eco;
     private File dataFile;
     private List<String> worlds = List.of();
+    private List<String> sidebarWorlds = List.of();
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         reloadConfig();
         worlds = getConfig().getStringList("worlds");
+        sidebarWorlds = getConfig().getStringList("sidebar.worlds");
         dataFile = new File(getDataFolder(), "bounties.yml");
         loadData();
         getServer().getPluginManager().registerEvents(this, this);
@@ -90,9 +92,14 @@ public final class BountyPlugin extends JavaPlugin implements Listener, TabCompl
         try { y.save(dataFile); } catch (IOException e) { getLogger().warning("Could not save bounties.yml: " + e.getMessage()); }
     }
 
-    private boolean inWorld(Player p) {
+    private boolean inWorld(Player p) { return listed(worlds, p); }
+
+    /** Sidebar worlds; an empty list means every world. */
+    private boolean showsSidebar(Player p) { return sidebarWorlds.isEmpty() || listed(sidebarWorlds, p); }
+
+    private static boolean listed(List<String> list, Player p) {
         String w = p.getWorld().getName();
-        for (String s : worlds) if (s.equalsIgnoreCase(w)) return true;
+        for (String s : list) if (s.equalsIgnoreCase(w)) return true;
         return false;
     }
 
@@ -153,6 +160,7 @@ public final class BountyPlugin extends JavaPlugin implements Listener, TabCompl
                 if (!s.hasPermission("bounty.admin")) { send(s, "no-permission"); return true; }
                 reloadConfig();
                 worlds = getConfig().getStringList("worlds");
+                sidebarWorlds = getConfig().getStringList("sidebar.worlds");
                 for (Player p : Bukkit.getOnlinePlayers()) { boards.remove(p.getUniqueId()); refresh(p); }
                 send(s, "reloaded");
                 return true;
@@ -245,7 +253,7 @@ public final class BountyPlugin extends JavaPlugin implements Listener, TabCompl
     private void refreshAll() { for (Player p : Bukkit.getOnlinePlayers()) refresh(p); }
 
     private void refresh(Player p) {
-        boolean show = getConfig().getBoolean("sidebar.enabled", true) && inWorld(p) && !hidden.contains(p.getUniqueId());
+        boolean show = getConfig().getBoolean("sidebar.enabled", true) && showsSidebar(p) && !hidden.contains(p.getUniqueId());
         Scoreboard board = boards.get(p.getUniqueId());
         if (!show) {
             if (board != null) {

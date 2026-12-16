@@ -1,4 +1,4 @@
-# Worlds where bounties can be claimed (kill the player here) and where the sidebar shows.
+# Worlds where bounties can be claimed (kill the player here).
 # Duels/FFA aren't listed, so bounties can't be farmed there.
 worlds:
   - smp3
@@ -13,6 +13,14 @@ chat-top: 10
 
 sidebar:
   enabled: true
+  # Worlds the sidebar shows in. Use [] to show it in every world.
+  worlds:
+    - spawn_void
+    - smp3
+    - smp3_nether
+    - smp3_the_end
+    - underworld
+    - the_depths
   # How often it refreshes, in ticks (20 = 1 second)
   update-ticks: 20
   # How many bounties the sidebar shows (max 6)

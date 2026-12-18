@@ -12,8 +12,11 @@
 3. Restart the server.
 4. If CmdLock is installed, let players use the command once: `/cmdlock add shop`.
 
-SellShop loads before SimpleShop / BarraShop / ShopGUIPlus / ChestShop, and if one of them already owns `/shop` it takes the command over
-(that plugin still works as `/simpleshop:shop` and so on). Set `takeover-command: false` in `config.yml` to leave it alone.
+SellShop loads before SimpleShop / BarraShop / ShopGUIPlus / ChestShop, so `/shop` is always SellShop's when one of them is installed.
+Their own command keeps working with the plugin name in front (`/simpleshop:shop` and so on). If some other plugin that loads earlier
+already owns `/shop`, SellShop takes it over too; set `takeover-command: false` in `config.yml` to stop that one.
+
+`/shop` only opens in the worlds listed under `settings.worlds` (`[]` means every world); anywhere else it says the shop isn't open there.
 
 ## Commands
 

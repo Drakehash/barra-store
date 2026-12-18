@@ -1,0 +1,20 @@
+name: SellShop
+version: ${project.version}
+main: dev.barrapvp.sellshop.SellShopPlugin
+api-version: '1.21'
+softdepend: [Vault, Essentials]
+loadbefore: [SimpleShop, BarraShop, ShopGUIPlus, ChestShop]
+description: /shop opens a sell chest for woods and ores, /shop list shows the price of every item in the game.
+commands:
+  shop:
+    description: Sell woods and ores, or see the price list
+    usage: /shop [list|price|reload]
+    aliases: [sellshop]
+    permission: sellshop.use
+permissions:
+  sellshop.use:
+    description: Use /shop
+    default: true
+  sellshop.admin:
+    description: Reload SellShop with /shop reload
+    default: op

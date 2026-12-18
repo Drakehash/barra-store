@@ -1,0 +1,51 @@
+package dev.barrapvp.sellshop;
+
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.RegisteredServiceProvider;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+
+/** Pays money through Vault's Economy using reflection, so the plugin builds and loads without the Vault jar. */
+final class VaultEco {
+    private final Object eco;
+    private final Method deposit, success;
+
+    private VaultEco(Object eco, Method deposit, Method success) {
+        this.eco = eco;
+        this.deposit = deposit;
+        this.success = success;
+    }
+
+    /** The server's economy, or null when Vault or an economy plugin isn't there (yet). */
+    static VaultEco find() {
+        try {
+            Class<?> ecoClass = Class.forName("net.milkbowl.vault.economy.Economy");
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            RegisteredServiceProvider<?> rsp = Bukkit.getServicesManager().getRegistration((Class) ecoClass);
+            if (rsp == null) return null;
+            Object eco = rsp.getProvider();
+            Method deposit = ecoClass.getMethod("depositPlayer", OfflinePlayer.class, double.class);
+            Method success = Class.forName("net.milkbowl.vault.economy.EconomyResponse").getMethod("transactionSuccess");
+            return new VaultEco(eco, deposit, success);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /**
+     * true only when the economy says the money was paid. When the economy plugin itself throws, that is passed on (the caller logs it
+     * and gives the items back), so a broken economy never looks like "no economy".
+     */
+    boolean deposit(OfflinePlayer player, double amount) {
+        try {
+            Object response = deposit.invoke(eco, player, amount);
+            return response != null && Boolean.TRUE.equals(success.invoke(response));
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("the economy plugin threw an error while paying " + player.getName(), e.getCause());
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            throw new IllegalStateException("could not talk to the economy plugin", e);
+        }
+    }
+}

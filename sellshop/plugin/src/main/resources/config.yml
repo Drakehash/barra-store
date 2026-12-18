@@ -1,0 +1,271 @@
+# SellShop
+#
+# /shop opens a double chest. Put woods and ores in it, then close it (or click SELL) and you are paid.
+# /shop list opens the price list: every item in the game, with its price under it, or "Not sellable".
+# /shop price tells you the price of the item in your hand.
+#
+# Needs Vault and an economy plugin (EssentialsX works). After editing this file run /shop reload.
+# If CmdLock is installed, allow the command for players once with: /cmdlock add shop
+
+settings:
+  # true: closing the shop sells whatever is inside it. false: closing gives everything back and only the SELL button sells.
+  sell-on-close: true
+  # Multiplies every price in this file (1.0 = as written). 0.5 halves them all, 2.0 doubles them all.
+  price-multiplier: 1.0
+  currency-symbol: "$"
+  # Worlds where /shop works. Use [] for every world.
+  worlds:
+    - smp3
+    - smp3_nether
+    - smp3_the_end
+    - underworld
+    - the_depths
+  # Creative players can spawn any item, so they can't sell (it would be free money).
+  allow-creative: false
+  # true: /shop is always this plugin, even when another plugin registered /shop first.
+  # The other plugin's command still works with its name in front, like /simpleshop:shop.
+  takeover-command: true
+  # Write every sale to the console.
+  log-sales: true
+  # How many item types the SELL button lists under its total.
+  breakdown-lines: 6
+
+messages:
+  prefix: "<green><bold>SHOP</bold></green> <dark_gray>»</dark_gray> "
+  usage: "<gray>/shop</gray> <dark_gray>-</dark_gray> <gray>sell woods and ores</gray><newline><gray>/shop list</gray> <dark_gray>-</dark_gray> <gray>price list of every item</gray><newline><gray>/shop price [item]</gray> <dark_gray>-</dark_gray> <gray>price of the item in your hand</gray>"
+  players-only: "<red>Only players can use this.</red>"
+  no-permission: "<red>You can't do that.</red>"
+  wrong-world: "<red>The shop isn't open in this world.</red>"
+  creative: "<red>You can't sell in creative mode.</red>"
+  rejected: "<red>That can't be sold. Only plain woods and ores sell (no custom name or special data). See</red> <white>/shop list</white><red>.</red>"
+  sold: "<gray>Sold <white><items></white> items for <gold><total></gold><gray>.</gray>"
+  nothing-to-sell: "<gray>There's nothing to sell yet. Put woods and ores in the chest.</gray>"
+  returned: "<gray>Nothing was sold, your items were given back.</gray>"
+  no-economy: "<red>The shop can't pay out right now. Your items were given back.</red>"
+  reloaded: "<gray>Reloaded. <white><count></white> items have a price.</gray>"
+  price-sellable: "<white><item></white> <gray>sells for</gray> <gold><price></gold> <gray>each. A stack of <amount> is</gray> <gold><total></gold><gray>.</gray>"
+  price-not: "<white><item></white> <red>can't be sold.</red>"
+  price-modified: "<red>That item has a custom name or special data, so it can't be sold.</red>"
+  price-hold: "<gray>Hold an item, or type</gray> <white>/shop price [item]</white><gray>.</gray>"
+  unknown-item: "<red>There's no item called</red> <white><input></white><red>.</red>"
+
+gui:
+  sell-title: "<dark_green><bold>Sell Shop</bold></dark_green>"
+  list-title: "<dark_aqua><bold>Price List</bold></dark_aqua>"
+  sell-button: "<green><bold>SELL</bold></green>"
+  # <items> = how many items are inside, <total> = what they sell for, <lines> = the list of what is inside
+  sell-button-lore:
+    - "<gray>Items inside: <white><items></white>"
+    - "<gray>You get: <gold><total></gold>"
+    - ""
+    - "<lines>"
+    - ""
+    - "<yellow>Click to sell everything now"
+  sell-button-empty-lore:
+    - "<gray>Put woods and ores in the chest above."
+  sell-line: "<gray><amount>x <white><item></white> <dark_gray>-</dark_gray> <gold><value></gold>"
+  sell-more: "<dark_gray>...and <more> more"
+  close-note-sell: "<dark_gray>Closing this window sells too."
+  close-note-return: "<dark_gray>Closing this window gives your items back."
+  list-button: "<aqua><bold>Price List</bold></aqua>"
+  list-button-lore:
+    - "<gray>See what every item sells for."
+    - "<dark_gray>Your items are given back first."
+  close-button: "<red><bold>Close</bold></red>"
+  filler: " "
+  prev: "<yellow>Previous page</yellow>"
+  next: "<yellow>Next page</yellow>"
+  page-info: "<white>Page <page> of <pages></white>"
+  page-info-lore:
+    - "<gray><shown> items shown"
+  filter-name: "<yellow>Showing: <white><filter></white></yellow>"
+  filter-all: "everything"
+  filter-sellable: "only sellable"
+  filter-not: "only not sellable"
+  filter-lore:
+    - "<gray>Click to change."
+  to-sell: "<green><bold>Sell chest</bold></green>"
+  to-sell-lore:
+    - "<gray>Go back to the sell chest."
+
+# The lines added under every item in the price list.
+lore:
+  sellable: "<green>Sellable"
+  price: "<gray>Price: <gold><price></gold> each"
+  stack: "<gray>Full stack (<amount>): <gold><total></gold>"
+  not-sellable: "<red>Not sellable"
+  custom: "<light_purple>Server resource"
+
+# What can be sold, in dollars each. Only items that are exactly the plain item (no custom name, lore or special data) sell.
+# To sell something else, add its Minecraft name (like OAK_LOG) under woods or ores, then /shop reload.
+# Names that don't exist in your server version are skipped. Blocks are worth 9 of what they are made from, planks a quarter of a log,
+# so converting never makes money.
+prices:
+  woods:
+    # Oak
+    OAK_LOG: 1.00
+    STRIPPED_OAK_LOG: 1.00
+    OAK_WOOD: 1.00
+    STRIPPED_OAK_WOOD: 1.00
+    OAK_PLANKS: 0.25
+    # Spruce
+    SPRUCE_LOG: 1.00
+    STRIPPED_SPRUCE_LOG: 1.00
+    SPRUCE_WOOD: 1.00
+    STRIPPED_SPRUCE_WOOD: 1.00
+    SPRUCE_PLANKS: 0.25
+    # Birch
+    BIRCH_LOG: 1.00
+    STRIPPED_BIRCH_LOG: 1.00
+    BIRCH_WOOD: 1.00
+    STRIPPED_BIRCH_WOOD: 1.00
+    BIRCH_PLANKS: 0.25
+    # Jungle
+    JUNGLE_LOG: 1.00
+    STRIPPED_JUNGLE_LOG: 1.00
+    JUNGLE_WOOD: 1.00
+    STRIPPED_JUNGLE_WOOD: 1.00
+    JUNGLE_PLANKS: 0.25
+    # Acacia
+    ACACIA_LOG: 1.00
+    STRIPPED_ACACIA_LOG: 1.00
+    ACACIA_WOOD: 1.00
+    STRIPPED_ACACIA_WOOD: 1.00
+    ACACIA_PLANKS: 0.25
+    # Dark Oak
+    DARK_OAK_LOG: 1.00
+    STRIPPED_DARK_OAK_LOG: 1.00
+    DARK_OAK_WOOD: 1.00
+    STRIPPED_DARK_OAK_WOOD: 1.00
+    DARK_OAK_PLANKS: 0.25
+    # Mangrove (rarer biomes)
+    MANGROVE_LOG: 1.40
+    STRIPPED_MANGROVE_LOG: 1.40
+    MANGROVE_WOOD: 1.40
+    STRIPPED_MANGROVE_WOOD: 1.40
+    MANGROVE_PLANKS: 0.35
+    # Cherry (rarer biomes)
+    CHERRY_LOG: 1.40
+    STRIPPED_CHERRY_LOG: 1.40
+    CHERRY_WOOD: 1.40
+    STRIPPED_CHERRY_WOOD: 1.40
+    CHERRY_PLANKS: 0.35
+    # Pale Oak (rarer biomes)
+    PALE_OAK_LOG: 1.40
+    STRIPPED_PALE_OAK_LOG: 1.40
+    PALE_OAK_WOOD: 1.40
+    STRIPPED_PALE_OAK_WOOD: 1.40
+    PALE_OAK_PLANKS: 0.35
+    # Crimson (Nether)
+    CRIMSON_STEM: 1.20
+    STRIPPED_CRIMSON_STEM: 1.20
+    CRIMSON_HYPHAE: 1.20
+    STRIPPED_CRIMSON_HYPHAE: 1.20
+    CRIMSON_PLANKS: 0.30
+    # Warped (Nether)
+    WARPED_STEM: 1.20
+    STRIPPED_WARPED_STEM: 1.20
+    WARPED_HYPHAE: 1.20
+    STRIPPED_WARPED_HYPHAE: 1.20
+    WARPED_PLANKS: 0.30
+    # Bamboo
+    BAMBOO_BLOCK: 0.60
+    STRIPPED_BAMBOO_BLOCK: 0.60
+    BAMBOO_PLANKS: 0.30
+  ores:
+    # Coal
+    COAL: 2.00
+    COAL_ORE: 2.00
+    DEEPSLATE_COAL_ORE: 2.00
+    COAL_BLOCK: 18.00
+    # Copper
+    RAW_COPPER: 0.80
+    COPPER_ORE: 0.80
+    DEEPSLATE_COPPER_ORE: 0.80
+    RAW_COPPER_BLOCK: 7.20
+    COPPER_INGOT: 1.00
+    COPPER_NUGGET: 0.11
+    COPPER_BLOCK: 9.00
+    # Iron
+    RAW_IRON: 2.50
+    IRON_ORE: 2.50
+    DEEPSLATE_IRON_ORE: 2.50
+    RAW_IRON_BLOCK: 22.50
+    IRON_INGOT: 3.00
+    IRON_NUGGET: 0.33
+    IRON_BLOCK: 27.00
+    # Gold
+    RAW_GOLD: 4.00
+    GOLD_ORE: 4.00
+    DEEPSLATE_GOLD_ORE: 4.00
+    NETHER_GOLD_ORE: 2.50
+    RAW_GOLD_BLOCK: 36.00
+    GOLD_INGOT: 5.00
+    GOLD_NUGGET: 0.55
+    GOLD_BLOCK: 45.00
+    # Redstone
+    REDSTONE: 0.50
+    REDSTONE_ORE: 0.50
+    DEEPSLATE_REDSTONE_ORE: 0.50
+    REDSTONE_BLOCK: 4.50
+    # Lapis
+    LAPIS_LAZULI: 0.75
+    LAPIS_ORE: 0.75
+    DEEPSLATE_LAPIS_ORE: 0.75
+    LAPIS_BLOCK: 6.75
+    # Quartz and amethyst
+    QUARTZ: 1.50
+    NETHER_QUARTZ_ORE: 1.50
+    AMETHYST_SHARD: 1.50
+    # Diamond
+    DIAMOND: 40.00
+    DIAMOND_ORE: 40.00
+    DEEPSLATE_DIAMOND_ORE: 40.00
+    DIAMOND_BLOCK: 360.00
+    # Emerald
+    EMERALD: 15.00
+    EMERALD_ORE: 15.00
+    DEEPSLATE_EMERALD_ORE: 15.00
+    EMERALD_BLOCK: 135.00
+    # Netherite
+    ANCIENT_DEBRIS: 95.00
+    NETHERITE_SCRAP: 100.00
+    NETHERITE_INGOT: 420.00
+    NETHERITE_BLOCK: 3780.00
+
+# Resources of the server's own plugins. They are found by the data those plugins write on the items, so a plain look-alike never sells as one.
+# match-key / match-value = the item's persistent data (a text value), model = the item model (used when there is no match-key).
+# name, color and model only decide how the item looks in the price list.
+custom-items:
+  nacre:
+    name: "Nacre"
+    color: "#F3E6EE"
+    material: NAUTILUS_SHELL
+    model: "depths:nacre"
+    match-key: "thedepths:item"
+    match-value: "nacre"
+    price: 60.00
+  nautilus_stone:
+    name: "Nautilus Stone"
+    color: "#BFA7C9"
+    material: DISC_FRAGMENT_5
+    model: "depths:nautilus_stone"
+    match-key: "thedepths:item"
+    match-value: "nautilus_stone"
+    price: 50.00
+  abyssal_ingot:
+    name: "Abyssal Ingot"
+    color: "#A66BFF"
+    material: NETHERITE_INGOT
+    model: "unstablelands:abyssal_ingot"
+    match-key: "unstablelands:abyssal"
+    match-value: "abyssal_ingot"
+    price: 5000.00
+  abyssal_nugget:
+    name: "Abyssal Nugget"
+    color: "#A66BFF"
+    material: NETHERITE_SCRAP
+    model: "unstablelands:abyssal_nugget"
+    match-key: "unstablelands:abyssal"
+    match-value: "abyssal_nugget"
+    price: 555.55

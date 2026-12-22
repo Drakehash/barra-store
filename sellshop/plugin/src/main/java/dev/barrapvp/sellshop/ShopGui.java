@@ -57,7 +57,14 @@ final class ShopGui {
     void load(Prices prices) {
         List<Item> out = new ArrayList<>();
         Map<Integer, String> taken = new HashMap<>();
-        ConfigurationSection sec = plugin.getConfig().getConfigurationSection("shop.items");
+        // An older config.yml has no shop: section. Bukkit then hands out an empty section for it (not the jar's), so ask the jar's own
+        // copy: the shop works the day the plugin is updated, without anybody editing the file. (Asked before anything else touches the path.)
+        ConfigurationSection sec = null;
+        if (plugin.getConfig().contains("shop.items", true)) {
+            sec = plugin.getConfig().getConfigurationSection("shop.items");
+        } else if (plugin.getConfig().getDefaults() != null) {
+            sec = plugin.getConfig().getDefaults().getConfigurationSection("shop.items");
+        }
         if (sec != null) {
             for (String id : sec.getKeys(false)) {
                 ConfigurationSection c = sec.getConfigurationSection(id);

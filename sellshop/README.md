@@ -23,8 +23,9 @@ set `takeover-command: false` in `config.yml` to stop that.
 `/shop` follows the same list, unless you give it its own under `shop.worlds`.
 
 **Updating from 1.0.0:** `/shop` used to open the sell chest. It now opens the buy shop, and the sell chest is `/sell`. Your old
-`config.yml` keeps working, but it doesn't have the new `shop:` and `dynamic-pricing:` sections. Delete it (or copy the new ones in from the
-jar's `config.yml`) and restart, or the shop is empty and there is no bulk price.
+`config.yml` keeps working: the new `shop:` and `dynamic-pricing:` sections and their texts are taken from the jar until you add them to
+your own file. To change the shop or the bulk price, copy those sections from the jar's `config.yml` (or delete your file and let the plugin
+write a new one) and edit them. The old file's `usage` message still says `/shop`; replace it with the new one to see the new help text.
 
 ## Commands
 

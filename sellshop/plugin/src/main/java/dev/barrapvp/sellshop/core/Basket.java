@@ -38,6 +38,16 @@ public final class Basket {
         items = Math.addExact(items, amount);
     }
 
+    /** Adds amount items that are worth {@code cents} together (a price that is not the same for every item, like the bulk price). */
+    public void addValue(String key, int amount, long cents) {
+        if (amount <= 0 || cents <= 0) return;
+        Line line = lines.computeIfAbsent(key, Line::new);
+        line.amount = Math.addExact(line.amount, amount);
+        line.cents = Math.addExact(line.cents, cents);
+        total = Math.addExact(total, cents);
+        items = Math.addExact(items, amount);
+    }
+
     public long total() { return total; }
 
     /** How many items (not stacks). */

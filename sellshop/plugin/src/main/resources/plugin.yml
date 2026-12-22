@@ -4,17 +4,24 @@ main: dev.barrapvp.sellshop.SellShopPlugin
 api-version: '1.21'
 softdepend: [Vault, Essentials]
 loadbefore: [SimpleShop, BarraShop, ShopGUIPlus, ChestShop]
-description: /shop opens a sell chest for woods and ores, /shop list shows the price of every item in the game.
+description: /sell opens a sell chest for woods and ores (the more you sell at once, the less each pays), /shop buys cobwebs, name tags and potion ingredients.
 commands:
-  shop:
+  sell:
     description: Sell woods and ores, or see the price list
-    usage: /shop [list|price|reload]
+    usage: /sell [list|price|shop|reload]
     aliases: [sellshop]
     permission: sellshop.use
+  shop:
+    description: Buy cobwebs, name tags and potion ingredients
+    usage: /shop
+    permission: sellshop.buy
 permissions:
   sellshop.use:
+    description: Use /sell
+    default: true
+  sellshop.buy:
     description: Use /shop
     default: true
   sellshop.admin:
-    description: Reload SellShop with /shop reload
+    description: Reload SellShop with /sell reload
     default: op

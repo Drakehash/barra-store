@@ -108,8 +108,9 @@ final class CatalogGui {
             lore.add(plugin.comp(plugin.str("lore.price"), "price", Money.format(entry.unitCents(), symbol)));
             if (maxStack > 1) {
                 lore.add(plugin.comp(plugin.str("lore.stack"), "amount", String.valueOf(maxStack),
-                    "total", Money.format(Money.times(entry.unitCents(), maxStack), symbol)));
+                    "total", Money.format(plugin.curve().value(entry.unitCents(), 0, maxStack), symbol)));
             }
+            if (plugin.curve().enabled()) lore.add(plugin.comp(plugin.str("lore.bulk"), "free", String.valueOf(plugin.curve().freeAmount())));
         } else {
             lore.add(plugin.comp(plugin.str("lore.not-sellable")));
         }

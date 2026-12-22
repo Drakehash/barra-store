@@ -1,11 +1,13 @@
 # SellShop
 #
-# /shop opens a double chest. Put woods and ores in it, then close it (or click SELL) and you are paid.
-# /shop list opens the price list: every item in the game, with its price under it, or "Not sellable".
-# /shop price tells you the price of the item in your hand.
+# /sell opens a double chest. Put woods and ores in it, then close it (or click SELL) and you are paid.
+#   The more of one thing you sell at once (or lately), the less each one pays: see dynamic-pricing below.
+# /sell list opens the price list: every item in the game, with its price under it, or "Not sellable".
+# /sell price tells you the price of the item in your hand.
+# /shop opens the shop: you BUY cobwebs, name tags and potion ingredients with server money. See the shop: section below.
 #
-# Needs Vault and an economy plugin (EssentialsX works). After editing this file run /shop reload.
-# If CmdLock is installed, allow the command for players once with: /cmdlock add shop
+# Needs Vault and an economy plugin (EssentialsX works). After editing this file run /sell reload.
+# If CmdLock is installed, allow both commands for players once with: /cmdlock add sell   and   /cmdlock add shop
 
 settings:
   # true: closing the shop sells whatever is inside it. false: closing gives everything back and only the SELL button sells.
@@ -13,7 +15,7 @@ settings:
   # Multiplies every price in this file (1.0 = as written). 0.5 halves them all, 2.0 doubles them all.
   price-multiplier: 1.0
   currency-symbol: "$"
-  # Worlds where /shop works. Use [] for every world.
+  # Worlds where /sell works (and /shop too, unless shop.worlds below has its own list). Use [] for every world.
   worlds:
     - smp3
     - smp3_nether
@@ -22,8 +24,8 @@ settings:
     - the_depths
   # Creative players can spawn any item, so they can't sell (it would be free money).
   allow-creative: false
-  # true: /shop is always this plugin, even when another plugin registered /shop first.
-  # The other plugin's command still works with its name in front, like /simpleshop:shop.
+  # true: /sell and /shop are always this plugin, even when another plugin registered them first (EssentialsX has its own /sell).
+  # The other plugin's command still works with its name in front, like /simpleshop:shop or /essentials:sell.
   takeover-command: true
   # Write every sale to the console.
   log-sales: true
@@ -32,24 +34,38 @@ settings:
 
 messages:
   prefix: "<green><bold>SHOP</bold></green> <dark_gray>»</dark_gray> "
-  usage: "<gray>/shop</gray> <dark_gray>-</dark_gray> <gray>sell woods and ores</gray><newline><gray>/shop list</gray> <dark_gray>-</dark_gray> <gray>price list of every item</gray><newline><gray>/shop price [item]</gray> <dark_gray>-</dark_gray> <gray>price of the item in your hand</gray>"
+  usage: "<gray>/sell</gray> <dark_gray>-</dark_gray> <gray>sell woods and ores</gray><newline><gray>/sell list</gray> <dark_gray>-</dark_gray> <gray>price list of every item</gray><newline><gray>/sell price [item]</gray> <dark_gray>-</dark_gray> <gray>price of the item in your hand</gray><newline><gray>/shop</gray> <dark_gray>-</dark_gray> <gray>buy cobwebs, name tags and potion ingredients</gray>"
   players-only: "<red>Only players can use this.</red>"
   no-permission: "<red>You can't do that.</red>"
   wrong-world: "<red>The shop isn't open in this world.</red>"
   creative: "<red>You can't sell in creative mode.</red>"
-  rejected: "<red>That can't be sold. Only plain woods and ores sell (no custom name or special data). See</red> <white>/shop list</white><red>.</red>"
+  rejected: "<red>That can't be sold. Only plain woods and ores sell (no custom name or special data). See</red> <white>/sell list</white><red>.</red>"
   sold: "<gray>Sold <white><items></white> items for <gold><total></gold><gray>.</gray>"
   nothing-to-sell: "<gray>There's nothing to sell yet. Put woods and ores in the chest.</gray>"
   returned: "<gray>Nothing was sold, your items were given back.</gray>"
   no-economy: "<red>The shop can't pay out right now. Your items were given back.</red>"
-  reloaded: "<gray>Reloaded. <white><count></white> items have a price.</gray>"
-  price-sellable: "<white><item></white> <gray>sells for</gray> <gold><price></gold> <gray>each. A stack of <amount> is</gray> <gold><total></gold><gray>.</gray>"
+  reloaded: "<gray>Reloaded. <white><count></white> items have a price and the shop sells <white><shop></white>.</gray>"
+  price-sellable: "<white><item></white> <gray>sells for</gray> <gold><price></gold> <gray>each. A stack of <amount> is</gray> <gold><total></gold><gray>.</gray><bulk>"
   price-not: "<white><item></white> <red>can't be sold.</red>"
   price-modified: "<red>That item has a custom name or special data, so it can't be sold.</red>"
-  price-hold: "<gray>Hold an item, or type</gray> <white>/shop price [item]</white><gray>.</gray>"
+  # Added to the end of the price message while dynamic-pricing is on. <free> = how many pay the full price.
+  price-bulk: " <dark_gray>Only the first <free> of an item pay this much: sell more at once and each pays less.</dark_gray>"
+  price-hold: "<gray>Hold an item, or type</gray> <white>/sell price [item]</white><gray>.</gray>"
+  # The buy shop (/shop). <item> is the item's name, <amount> how many, <total> and <price> money, <balance> what the player has.
+  shop-bought: "<gray>Bought <white><amount>x <item></white> for <gold><total></gold><gray>.</gray>"
+  shop-poor: "<red>You need</red> <gold><price></gold> <red>for</red> <white><item></white><red>. You have</red> <gold><balance></gold><red>.</red>"
+  shop-full: "<red>Your inventory is full.</red>"
+  shop-short-money: "<gray>You could only afford <white><got></white> of the <white><wanted></white> you asked for.</gray>"
+  shop-short-room: "<gray>Only <white><got></white> of the <white><wanted></white> fit in your inventory.</gray>"
+  shop-no-economy: "<red>The shop can't take payment right now. Nothing was bought.</red>"
   unknown-item: "<red>There's no item called</red> <white><input></white><red>.</red>"
 
 gui:
+  # Added to the SELL button when the bulk price lowered what you get. <percent> = how much of the normal price you get, <normal> = the normal total.
+  sell-bulk-lore:
+    - "<yellow>Bulk price: <white><percent>%</white> of normal"
+    - "<gray>Normal total: <white><normal></white>"
+    - "<dark_gray>Sell fewer at a time, or wait, for more."
   sell-title: "<dark_green><bold>Sell Shop</bold></dark_green>"
   list-title: "<dark_aqua><bold>Price List</bold></dark_aqua>"
   sell-button: "<green><bold>SELL</bold></green>"
@@ -95,9 +111,127 @@ lore:
   stack: "<gray>Full stack (<amount>): <gold><total></gold>"
   not-sellable: "<red>Not sellable"
   custom: "<light_purple>Server resource"
+  bulk: "<dark_gray>Only the first <free> pay full price"
+
+# The bulk price for /sell. Sell lots of one item and each one pays a little less than the one before.
+#   The first <full-price-amount> of an item (counting what you sold lately) pay the full price.
+#   After that, every <step-size> more items lower the price of the next ones by <drop-percent-per-step> percent of the normal price,
+#   until it reaches <minimum-percent> percent. It never goes lower than that.
+#   What you sold comes back at <recover-per-minute> items per minute for each kind of item, so selling in small bits does not dodge it.
+#   The sell button shows the bulk price before you sell. enabled: false turns it all off.
+dynamic-pricing:
+  enabled: true
+  full-price-amount: 64
+  step-size: 64
+  drop-percent-per-step: 10
+  minimum-percent: 40
+  recover-per-minute: 8
+
+# The shop (/shop): what players BUY. Prices are in dollars each. Every item needs a material, a price and a slot.
+# Slots inside the frame: 10-16, 19-25, 28-34 and 37-43 (a divider sits on 19-25 and its label on 22, items on those slots replace them).
+# An item that sells for as much as it costs here (in /sell) is left out with an error in the console, so the shop can't print money.
+shop:
+  title: "<gradient:#a66bff:#ff6bd6><bold>Aklinz Shop</bold></gradient>"
+  # Worlds where /shop works. Empty = the same worlds as settings.worlds.
+  worlds: []
+  log-purchases: true
+  frame-material: PURPLE_STAINED_GLASS_PANE
+  background-material: BLACK_STAINED_GLASS_PANE
+  divider-material: MAGENTA_STAINED_GLASS_PANE
+  # How many one click buys (never more than a full stack of that item).
+  click-amounts:
+    left: 1
+    right: 8
+    shift: 64
+  label: "<light_purple><bold>Potion ingredients</bold></light_purple>"
+  label-lore:
+    - "<gray>Everything for the brewing stand."
+  to-sell: "<green><bold>Sell chest</bold></green>"
+  to-sell-lore:
+    - "<gray>Sell woods and ores instead."
+    - "<dark_gray>Same as /sell"
+  list-lore:
+    - "<gray>See what every item sells for."
+  balance-name: "<gold><bold>Your money</bold></gold>"
+  balance-lore:
+    - "<gray>Balance: <gold><balance></gold>"
+  balance-none: "no economy"
+  # The lines under every item. <price> each; <left> / <right> / <shift> how many that click buys and <left-total> and so on what it costs.
+  item-lore:
+    - ""
+    - "<gray>Price: <gold><price></gold> each"
+    - ""
+    - "<yellow>Left-click</yellow> <gray>buy <white><left></white> <dark_gray>(<left-total>)"
+    - "<yellow>Right-click</yellow> <gray>buy <white><right></white> <dark_gray>(<right-total>)"
+    - "<yellow>Shift-click</yellow> <gray>buy <white><shift></white> <dark_gray>(<shift-total>)"
+  items:
+    cobweb:
+      material: COBWEB
+      price: 15.00
+      slot: 12
+    name_tag:
+      material: NAME_TAG
+      price: 60.00
+      slot: 14
+    nether_wart:
+      material: NETHER_WART
+      price: 6.00
+      slot: 28
+    blaze_powder:
+      material: BLAZE_POWDER
+      price: 18.00
+      slot: 29
+    glass_bottle:
+      material: GLASS_BOTTLE
+      price: 3.00
+      slot: 30
+    brewing_stand:
+      material: BREWING_STAND
+      price: 45.00
+      slot: 31
+    sugar:
+      material: SUGAR
+      price: 2.00
+      slot: 32
+    glistering_melon:
+      material: GLISTERING_MELON_SLICE
+      price: 14.00
+      slot: 33
+    golden_carrot:
+      material: GOLDEN_CARROT
+      price: 12.00
+      slot: 34
+    spider_eye:
+      material: SPIDER_EYE
+      price: 5.00
+      slot: 37
+    fermented_spider_eye:
+      material: FERMENTED_SPIDER_EYE
+      price: 9.00
+      slot: 38
+    magma_cream:
+      material: MAGMA_CREAM
+      price: 20.00
+      slot: 39
+    rabbit_foot:
+      material: RABBIT_FOOT
+      price: 40.00
+      slot: 40
+    ghast_tear:
+      material: GHAST_TEAR
+      price: 120.00
+      slot: 41
+    redstone:
+      material: REDSTONE
+      price: 3.00
+      slot: 42
+    glowstone_dust:
+      material: GLOWSTONE_DUST
+      price: 6.00
+      slot: 43
 
 # What can be sold, in dollars each. Only items that are exactly the plain item (no custom name, lore or special data) sell.
-# To sell something else, add its Minecraft name (like OAK_LOG) under woods or ores, then /shop reload.
+# To sell something else, add its Minecraft name (like OAK_LOG) under woods or ores, then /sell reload.
 # Names that don't exist in your server version are skipped. Blocks are worth 9 of what they are made from, planks a quarter of a log,
 # so converting never makes money.
 prices:

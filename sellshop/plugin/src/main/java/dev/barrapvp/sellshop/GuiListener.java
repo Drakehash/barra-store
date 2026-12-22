@@ -17,7 +17,7 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Every click, drag and close in the plugin's two windows. What may happen in the sell chest is decided by
+ * Every click, drag and close in the plugin's three windows. What may happen in the sell chest is decided by
  * {@link ClickRules} (which is tested); this class only turns an event into the facts that decision needs.
  */
 final class GuiListener implements Listener {
@@ -47,6 +47,9 @@ final class GuiListener implements Listener {
         if (holder instanceof CatalogHolder catalog) {
             e.setCancelled(true); // nothing can be taken out, put in or moved in the price list
             if (e.getClickedInventory() == top && isPress(e.getClick())) plugin.catalogGui().click(p, catalog, e.getRawSlot());
+        } else if (holder instanceof ShopHolder shop) {
+            e.setCancelled(true); // the shop only sells by pressing: nothing can be taken out, put in or moved
+            if (e.getClickedInventory() == top && isPress(e.getClick())) plugin.shopGui().click(p, shop, e.getRawSlot(), e.getClick());
         } else if (holder instanceof SellHolder sell) {
             sellClick(p, sell, e, top);
         }

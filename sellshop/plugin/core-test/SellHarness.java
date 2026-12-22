@@ -2,6 +2,8 @@ import dev.barrapvp.sellshop.core.Basket;
 import dev.barrapvp.sellshop.core.Catalog;
 import dev.barrapvp.sellshop.core.ClickRules;
 import dev.barrapvp.sellshop.core.ClickRules.Verdict;
+import dev.barrapvp.sellshop.core.Curve;
+import dev.barrapvp.sellshop.core.Pressure;
 import dev.barrapvp.sellshop.core.Money;
 import dev.barrapvp.sellshop.core.PriceBook;
 import dev.barrapvp.sellshop.core.Text;
@@ -32,6 +34,9 @@ public class SellHarness {
 
     public static void main(String[] args) throws Exception {
         money();
+        buyMoney();
+        curve();
+        pressure();
         priceBook();
         basket();
         catalog();
@@ -41,6 +46,160 @@ public class SellHarness {
         System.out.println(checks + " checks");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+
+    // ------------------------------------------------------------------------------------------------ buying and the bulk price
+
+    static void buyMoney() {
+        eq(Money.cents(0.0), 0L, "no money");
+        eq(Money.cents(-5), 0L, "negative balance is nothing");
+        eq(Money.cents(Double.NaN), 0L, "NaN balance is nothing");
+        eq(Money.cents(15.0), 1500L, "$15.00");
+        eq(Money.cents(14.99), 1499L, "$14.99 is not rounded up to $15");
+        eq(Money.cents(0.1 + 0.2 + 14.7), 1500L, "15.000000000000002-ish counts as $15.00");
+        eq(Money.cents(15.0 - 1e-9), 1500L, "14.999999999 counts as $15.00 (only float noise is forgiven)");
+        eq(Money.cents(14.994), 1499L, "a fraction of a cent is dropped");
+        eq(Money.cents(1234.5), 123450L, "$1,234.50");
+        eq(Money.cents(Double.POSITIVE_INFINITY), 1_000_000_000_000_000L, "infinite balance is capped");
+        eq(Money.cents(1e300), 1_000_000_000_000_000L, "huge balance is capped");
+        eq(Money.affordable(5000, 1500), 3L, "$50 buys 3 at $15");
+        eq(Money.affordable(1499, 1500), 0L, "one cent short buys none");
+        eq(Money.affordable(1500, 1500), 1L, "exactly enough buys one");
+        eq(Money.affordable(0, 1500), 0L, "no money buys nothing");
+        eq(Money.affordable(-100, 1500), 0L, "negative balance buys nothing");
+        eq(Money.affordable(100, 0), 0L, "a bad price buys nothing (and doesn't divide by zero)");
+        eq(Money.affordable(Long.MAX_VALUE, 1), Long.MAX_VALUE, "the biggest balance still works");
+    }
+
+    static void curve() {
+        Curve c = new Curve(true, 64, 64, 1000, 4000);
+        // factor by item number (0 is the first sold): full price for the first 64, then 10% of the normal price per 64 more, floor 40%
+        eq(c.factorBp(0), 10000, "item 0 full");
+        eq(c.factorBp(63), 10000, "item 63 (the 64th) full");
+        eq(c.factorBp(64), 9985, "item 64 (the 65th) a hair less: 1000*1/64 = 15bp");
+        eq(c.factorBp(65), 9969, "item 65");
+        eq(c.factorBp(127), 9000, "item 127: one whole step down = 10%");
+        eq(c.factorBp(128), 8985, "item 128");
+        eq(c.factorBp(383), 5000, "item 383: five steps = 50%");
+        eq(c.factorBp(447), 4000, "item 447 hits the 40% floor");
+        eq(c.factorBp(448), 4000, "and stays there");
+        eq(c.factorBp(1_000_000_000_000L), 4000, "even for absurd numbers");
+        eq(c.factorBp(Long.MAX_VALUE), 4000, "or the biggest possible one (no overflow)");
+        eq(c.factorBp(-5), 10000, "a negative number counts as the first");
+        long last = Long.MAX_VALUE;
+        for (long n = 0; n < 2000; n++) {
+            long f = c.factorBp(n);
+            check(f <= last, "the price never goes up with more sold: item " + n);
+            check(f >= 4000 && f <= 10000, "factor stays between the floor and 100%: item " + n);
+            last = f;
+        }
+        eq(c.unitCents(100, 0), 100L, "100c at item 0");
+        eq(c.unitCents(100, 64), 99L, "100c at item 64 rounds down to 99c");
+        eq(c.unitCents(100, 127), 90L, "90c");
+        eq(c.unitCents(100, 447), 40L, "40c at the floor");
+        eq(c.unitCents(1, 500), 1L, "one cent never goes to zero");
+        eq(c.unitCents(2, 500), 1L, "two cents at 40% is 0.8 -> still one cent");
+        eq(c.unitCents(0, 5), 0L, "nothing stays nothing");
+        eq(c.unitCents(-5, 5), 0L, "a negative price is nothing");
+        eq(c.unitCents(Money.MAX_PRICE_CENTS, 500), Money.MAX_PRICE_CENTS * 4 / 10, "the biggest price doesn't overflow");
+        for (long unit : new long[]{1, 2, 3, 55, 100, 555, 4000, 500_000, Money.MAX_PRICE_CENTS}) {
+            for (long n = 0; n < 600; n++) check(c.unitCents(unit, n) <= unit && c.unitCents(unit, n) >= 1, "never above the normal price, never zero: " + unit + " at " + n);
+        }
+        // sums worked out by hand (and by an independent script) for 100c items
+        eq(c.value(100, 0, 64), 6400L, "64 from nothing: all full");
+        eq(c.value(100, 0, 128), 12444L, "128 from nothing");
+        eq(c.value(100, 64, 64), 6044L, "64 after 64 were sold");
+        eq(c.value(100, 128, 64), 5404L, "64 after 128 were sold");
+        eq(c.value(100, 0, 200), 18478L, "200 from nothing");
+        eq(c.value(100, 0, 2880), 130344L, "a full chest of 2880");
+        eq(c.value(100, 32, 64), 6302L, "64 after 32 were sold");
+        eq(c.value(100, 0, 0), 0L, "none is nothing");
+        eq(c.value(100, 0, -3), 0L, "negative amount is nothing");
+        eq(c.value(0, 0, 10), 0L, "no price is nothing");
+        eq(c.value(100, -50, 64), 6400L, "negative 'already sold' counts as none");
+        eq(c.value(100, Double.NaN, 64), 6400L, "NaN already sold counts as none");
+        eq(c.value(100, 64.9, 1), 99L, "64.9 sold counts as 64 (the next is item 64)");
+        eq(c.value(100, 63.9, 1), 100L, "63.9 sold counts as 63 (the next is item 63)");
+        eq(c.value(100, 0, 64) + c.value(100, 64, 64), c.value(100, 0, 128), "selling in two parts equals selling at once when nothing recovers");
+        eq(c.value(1, 0, 512), 512L, "512 one-cent items pay 512 cents");
+        long sum = 0;
+        for (int i = 0; i < 300; i++) sum += c.unitCents(777, i);
+        eq(c.value(777, 0, 300), sum, "value is the sum of the items");
+        check(c.value(100, 0, 500) < 50000, "500 items pay less than 500 x the price");
+        check(c.value(100, 0, 500) >= 500 * 40, "and at least the floor");
+        check(c.value(100, 1_000_000, 10) == 400L, "far above the floor every item pays the floor: " + c.value(100, 1_000_000, 10));
+        check(c.value(Money.MAX_PRICE_CENTS, 0, 2880) > 0, "the biggest price times a full chest doesn't overflow");
+
+        Curve off = Curve.off();
+        eq(off.enabled(), false, "off is off");
+        eq(off.factorBp(1_000_000), 10000, "off: always full");
+        eq(off.value(100, 5000, 100), 10000L, "off: plain price however much was sold");
+        Curve disabled = new Curve(false, 0, 1, 5000, 0);
+        eq(disabled.value(100, 0, 1000), 100000L, "disabled with other numbers: plain price");
+
+        Curve odd = new Curve(true, -5, 0, 20000, -3);
+        eq(odd.freeAmount(), 0, "negative free amount becomes 0");
+        eq(odd.stepSize(), 1, "step 0 becomes 1");
+        eq(odd.dropBp(), 10000, "drop above 100% becomes 100%");
+        eq(odd.minBp(), 0, "negative floor becomes 0");
+        eq(odd.factorBp(0), 0, "with a 100% drop per item the first item already pays nothing at the floor of 0");
+        check(odd.unitCents(100, 3) == 1, "but an item with a price still pays at least one cent");
+
+        Curve free0 = new Curve(true, 0, 10, 2000, 5000);
+        eq(free0.factorBp(0), 9800, "no free items: the first already pays 2% less (2000 * 1 / 10 = 200bp)");
+        eq(free0.factorBp(9), 8000, "item 9 = one full step = 20% less");
+        eq(free0.factorBp(10_000), 5000, "floor 50%");
+        Curve flat = new Curve(true, 10, 10, 0, 4000);
+        eq(flat.factorBp(100_000), 10000, "a drop of 0 never lowers anything");
+        Curve high = new Curve(true, 0, 1, 10000, 10000);
+        eq(high.factorBp(50), 10000, "a floor of 100% never lowers anything");
+    }
+
+    static void pressure() {
+        Pressure p = new Pressure();
+        long t0 = 1_000_000L;
+        eq(p.current("OAK_LOG", t0, 8), 0.0, "nothing sold yet");
+        check(p.isEmpty(), "starts empty");
+        p.add("OAK_LOG", 128, t0, 8);
+        eq(p.current("OAK_LOG", t0, 8), 128.0, "just sold 128");
+        eq(p.current("OAK_LOG", t0 + 60_000, 8), 120.0, "a minute later 8 are forgotten");
+        eq(p.current("OAK_LOG", t0 + 30_000, 8), 124.0, "half a minute: 4 forgotten");
+        eq(p.current("OAK_LOG", t0 + 16 * 60_000, 8), 0.0, "16 minutes later all 128 are forgotten");
+        eq(p.current("OAK_LOG", t0 + 1000L * 60_000, 8), 0.0, "never below zero");
+        eq(p.current("OAK_LOG", t0 - 60_000, 8), 128.0, "a clock that went backwards doesn't add to it");
+        eq(p.current("DIAMOND", t0, 8), 0.0, "other kinds are separate");
+        p.add("OAK_LOG", 64, t0 + 60_000, 8);
+        eq(p.current("OAK_LOG", t0 + 60_000, 8), 184.0, "a second sale adds to what is left (120 + 64)");
+        eq(p.current("OAK_LOG", t0 + 60_000 + 60_000, 8), 176.0, "and then recovers from there");
+        p.add("OAK_LOG", 0, t0, 8);
+        p.add("OAK_LOG", -10, t0, 8);
+        eq(p.current("OAK_LOG", t0 + 60_000, 8), 184.0, "adding nothing or less changes nothing");
+        eq(p.current("OAK_LOG", t0 + 600_000, 0), 184.0 - 0, "with recovery 0 the stored amount (as of the last sale) never goes down: " + p.current("OAK_LOG", t0 + 600_000, 0));
+        eq(p.current("OAK_LOG", t0 + 600_000, -3), p.current("OAK_LOG", t0 + 600_000, 0), "negative recovery counts as none");
+        eq(p.current("OAK_LOG", t0 + 600_000, Double.NaN), p.current("OAK_LOG", t0 + 600_000, 0), "NaN recovery counts as none");
+        eq(p.prune(t0 + 60_000, 8), false, "nothing to forget yet");
+        eq(p.prune(t0 + 1000L * 60_000, 8), true, "everything has recovered, so it is forgotten");
+        check(p.isEmpty(), "and the tracker is empty");
+
+        Pressure q = new Pressure();
+        q.put("A", 5.5, 100);
+        q.put("", 5, 100);
+        q.put(null, 5, 100);
+        q.put("B", -1, 100);
+        q.put("C", Double.NaN, 100);
+        q.put("D", Double.POSITIVE_INFINITY, 100);
+        q.put("E", 0, 100);
+        eq(new ArrayList<>(q.entries().keySet()), List.of("A"), "loading keeps only sane entries");
+        eq(q.entries().get("A").amount(), 5.5, "amount kept");
+        eq(q.entries().get("A").atMillis(), 100L, "time kept");
+        check(threw(() -> q.entries().put("X", new Pressure.Entry(1, 1))), "the saved view can't be changed from outside");
+        Pressure big = new Pressure();
+        big.add("X", Integer.MAX_VALUE, 0, 1);
+        big.add("X", Integer.MAX_VALUE, 0, 1);
+        check(big.current("X", 0, 1) <= 1e12, "the amount is capped (no overflow, no infinity)");
+        big.put("Y", 1e300, 0);
+        check(big.current("Y", 0, 1) <= 1e12, "a loaded huge amount is capped");
     }
 
     // ------------------------------------------------------------------------------------------------ money
@@ -145,6 +304,20 @@ public class SellHarness {
         tie.add("A", 1, 100);
         eq(tie.sorted().get(0).key(), "A", "ties by key");
         check(!b.isEmpty(), "basket with items is not empty");
+        Basket v = new Basket();
+        v.addValue("OAK_LOG", 128, 12444);
+        v.addValue("OAK_LOG", 0, 500);
+        v.addValue("COAL", 5, 0);
+        v.addValue("COAL", -1, 500);
+        v.addValue("DIRT", 4, -5);
+        v.addValue("DIAMOND", 64, 256000);
+        eq(v.items(), 192, "addValue: items counted, bad adds ignored");
+        eq(v.total(), 12444L + 256000, "addValue: total is the given values");
+        eq(v.sorted().get(0).key(), "DIAMOND", "addValue: most valuable first");
+        eq(v.sorted().get(1).cents(), 12444L, "addValue: line value is what was given, not amount x price");
+        v.addValue("OAK_LOG", 10, 900);
+        eq(v.sorted().get(1).amount(), 138, "addValue: merges into the same line");
+        check(threw(() -> { Basket x = new Basket(); x.addValue("A", 1, Long.MAX_VALUE); x.addValue("A", 1, 1); }), "addValue: overflow is an error, never a wrong total");
         Basket full = new Basket();
         for (int i = 0; i < 54; i++) full.add("NETHERITE_BLOCK", 64, 378_000);
         eq(full.total(), 54L * 64 * 378_000, "a whole chest of netherite blocks adds up");
@@ -280,6 +453,116 @@ public class SellHarness {
     static final String[] TREES = {"OAK", "SPRUCE", "BIRCH", "JUNGLE", "ACACIA", "DARK_OAK", "MANGROVE", "CHERRY", "PALE_OAK"};
     static final String[] FUNGI = {"CRIMSON", "WARPED"};
 
+    /** The text lines of one top-level section (everything indented under "name:"). */
+    static List<String> block(List<String> lines, String name) {
+        List<String> out = new ArrayList<>();
+        boolean in = false;
+        for (String l : lines) {
+            if (!in) {
+                if (l.equals(name + ":")) in = true;
+            } else if (l.isEmpty() || l.startsWith(" ") || l.startsWith("\t")) {
+                out.add(l);
+            } else if (!l.startsWith("#")) {
+                break;
+            }
+        }
+        return out;
+    }
+
+    static String value(String line) {
+        String v = line.substring(line.indexOf(':') + 1).trim();
+        int hash = v.indexOf(" #");
+        if (hash >= 0) v = v.substring(0, hash).trim();
+        if (v.length() >= 2 && v.startsWith("\"") && v.endsWith("\"")) v = v.substring(1, v.length() - 1);
+        return v;
+    }
+
+    static void shopConfig(List<String> lines, Map<String, Long> woods, Map<String, Long> ores) {
+        List<String> shop = block(lines, "shop");
+        check(!shop.isEmpty(), "config.yml has a shop: section");
+        int itemsAt = -1;
+        for (int i = 0; i < shop.size(); i++) if (shop.get(i).equals("  items:")) itemsAt = i;
+        check(itemsAt >= 0, "shop has an items: list");
+        Map<String, Long> sell = new HashMap<>(woods);
+        sell.putAll(ores);
+        Map<String, Map<String, String>> items = new LinkedHashMap<>();
+        String id = null;
+        for (int i = itemsAt + 1; i < shop.size(); i++) {
+            String l = shop.get(i);
+            if (l.isBlank() || l.trim().startsWith("#")) continue;
+            if (!l.startsWith("    ")) break;
+            if (l.startsWith("      ")) {
+                items.get(id).put(l.trim().substring(0, l.trim().indexOf(':')), value(l));
+            } else {
+                id = l.trim().substring(0, l.trim().length() - 1);
+                items.put(id, new LinkedHashMap<>());
+            }
+        }
+        eq(items.size(), 16, "the shop has 16 items");
+        check(items.containsKey("cobweb") && items.get("cobweb").get("material").equals("COBWEB"), "cobwebs are for sale");
+        check(items.containsKey("name_tag") && items.get("name_tag").get("material").equals("NAME_TAG"), "name tags are for sale");
+        Set<Integer> slots = new HashSet<>();
+        Set<String> materials = new HashSet<>();
+        for (var e : items.entrySet()) {
+            Map<String, String> it = e.getValue();
+            eq(new TreeSet<>(it.keySet()), new TreeSet<>(List.of("material", "price", "slot")), e.getKey() + " has a material, a price and a slot, nothing else");
+            long cents = Money.parse(it.get("price"));
+            check(cents > 0, e.getKey() + " has a valid price: " + it.get("price"));
+            int slot = Integer.parseInt(it.get("slot"));
+            check(slot >= 9 && slot <= 44 && slot % 9 >= 1 && slot % 9 <= 7, e.getKey() + " sits inside the frame: " + slot);
+            check(slots.add(slot), e.getKey() + " has its own slot: " + slot);
+            check(materials.add(it.get("material")), e.getKey() + " is the only entry for " + it.get("material"));
+            check(!e.getKey().equals("") && it.get("material").matches("[A-Z_]+"), e.getKey() + " material is written in capitals: " + it.get("material"));
+            long sells = sell.getOrDefault(it.get("material"), 0L);
+            check(cents > sells, e.getKey() + " costs more than it sells for (" + cents + " vs " + sells + "), so the shop can't print money");
+            check(cents >= sells * 2 || sells == 0, e.getKey() + " costs at least twice what it sells for");
+        }
+        // what it looks like: cobwebs and name tags in the middle of the top row, ingredients below the divider
+        eq(items.get("cobweb").get("slot"), "12", "cobweb slot");
+        eq(items.get("name_tag").get("slot"), "14", "name tag slot");
+        for (var e : items.entrySet()) {
+            if (e.getKey().equals("cobweb") || e.getKey().equals("name_tag")) continue;
+            int slot = Integer.parseInt(e.getValue().get("slot"));
+            check(slot >= 28, e.getKey() + " is a potion ingredient below the divider: " + slot);
+        }
+        for (String needed : new String[]{"NETHER_WART", "BLAZE_POWDER", "GLASS_BOTTLE", "BREWING_STAND", "SUGAR", "GLISTERING_MELON_SLICE", "GOLDEN_CARROT",
+            "SPIDER_EYE", "FERMENTED_SPIDER_EYE", "MAGMA_CREAM", "RABBIT_FOOT", "GHAST_TEAR", "REDSTONE", "GLOWSTONE_DUST"}) {
+            check(materials.contains(needed), "potion ingredient for sale: " + needed);
+        }
+        // the plain values the code falls back on are written out too
+        String text = String.join("\n", shop);
+        for (String key : new String[]{"title:", "worlds:", "frame-material:", "background-material:", "divider-material:", "click-amounts:", "left:", "right:",
+            "shift:", "label:", "to-sell:", "balance-name:", "balance-lore:", "balance-none:", "item-lore:", "list-lore:", "label-lore:", "to-sell-lore:", "log-purchases:"}) {
+            check(text.contains("  " + key) || text.contains("    " + key), "shop." + key + " is in config.yml");
+        }
+        for (String mat : new String[]{"PURPLE_STAINED_GLASS_PANE", "BLACK_STAINED_GLASS_PANE", "MAGENTA_STAINED_GLASS_PANE"}) check(text.contains(mat), mat + " is the default look");
+        check(text.contains("<left-total>") && text.contains("<right-total>") && text.contains("<shift-total>"), "item lore shows what each click costs");
+        List<String> messages = block(lines, "messages");
+        String m = String.join("\n", messages);
+        for (String key : new String[]{"shop-bought", "shop-poor", "shop-full", "shop-short-money", "shop-short-room", "shop-no-economy", "price-bulk"}) {
+            check(m.contains("  " + key + ":"), "messages." + key + " exists");
+        }
+    }
+
+    static void pricingConfig(List<String> lines) {
+        Map<String, String> d = new LinkedHashMap<>();
+        for (String l : block(lines, "dynamic-pricing")) if (!l.isBlank() && !l.trim().startsWith("#")) d.put(l.trim().substring(0, l.trim().indexOf(':')), value(l));
+        eq(new TreeSet<>(d.keySet()), new TreeSet<>(List.of("enabled", "full-price-amount", "step-size", "drop-percent-per-step", "minimum-percent", "recover-per-minute")), "dynamic-pricing keys");
+        eq(d.get("enabled"), "true", "the bulk price is on by default");
+        eq(d.get("full-price-amount"), "64", "a stack pays full price");
+        eq(d.get("step-size"), "64", "step of a stack");
+        eq(d.get("drop-percent-per-step"), "10", "10% per step");
+        eq(d.get("minimum-percent"), "40", "floor 40%");
+        eq(d.get("recover-per-minute"), "8", "8 per minute");
+        Curve c = new Curve(true, Integer.parseInt(d.get("full-price-amount")), Integer.parseInt(d.get("step-size")),
+            Integer.parseInt(d.get("drop-percent-per-step")) * 100, Integer.parseInt(d.get("minimum-percent")) * 100);
+        eq(c.value(100, 0, 128), 12444L, "the shipped numbers give the documented curve");
+        check(c.value(100, 0, 64) == 6400L, "a full stack of a $1 item still pays $64 (that is what the sell list promises)");
+        String all = String.join("\n", lines);
+        check(all.contains("/sell opens a double chest") && all.contains("/shop opens the shop"), "the header explains both commands");
+        check(!all.contains("/shop list") && !all.contains("/shop price") && !all.contains("/shop reload"), "no old '/shop list|price|reload' wording is left in config.yml");
+    }
+
     static void config(Path file) throws Exception {
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         Map<String, Map<String, String>> prices = sections(lines, "prices");
@@ -292,6 +575,9 @@ public class SellHarness {
         Set<String> overlap = new HashSet<>(woods.keySet());
         overlap.retainAll(ores.keySet());
         check(overlap.isEmpty(), "no item is in both groups " + overlap);
+
+        shopConfig(lines, woods, ores);
+        pricingConfig(lines);
 
         // ---- woods: only wood things, all forms of every tree, and no way to make money by crafting
         Pattern woodName = Pattern.compile("^(STRIPPED_)?(OAK|SPRUCE|BIRCH|JUNGLE|ACACIA|DARK_OAK|MANGROVE|CHERRY|PALE_OAK)_(LOG|WOOD)$"

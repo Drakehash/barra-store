@@ -13,7 +13,10 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Level;
 
 /**
@@ -48,20 +51,39 @@ final class SellGui {
 
     // ------------------------------------------------------------------------------------------------ the SELL button
 
-    /** What is in the chest that has a price. */
-    Basket scan(Inventory inv) {
+    /** What a chest full of things is worth to one player: the money, and what it would be at the normal price. */
+    record Quote(Basket basket, long normalCents) {}
+
+    /**
+     * Adds up how many of each kind there are, then prices each kind as a whole: the bulk price counts every item of a kind together,
+     * whichever slot it is in, and starts from what this player sold lately.
+     */
+    Quote quote(UUID player, Map<String, Integer> counts) {
         Basket basket = new Basket();
+        long normal = 0;
+        Prices prices = plugin.prices();
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            long unit = prices.book.unitCents(e.getKey());
+            basket.addValue(e.getKey(), e.getValue(), plugin.worth(player, e.getKey(), e.getValue()));
+            normal = Math.addExact(normal, Money.times(unit, e.getValue()));
+        }
+        return new Quote(basket, normal);
+    }
+
+    /** How many of each priced kind are in the chest. */
+    Map<String, Integer> count(Inventory inv) {
+        Map<String, Integer> counts = new LinkedHashMap<>();
         Prices prices = plugin.prices();
         for (int i = 0; i < AREA; i++) {
             ItemStack s = inv.getItem(i);
             String key = prices.keyOf(s);
-            if (key != null) basket.add(key, s.getAmount(), prices.book.unitCents(key));
+            if (key != null) counts.merge(key, s.getAmount(), Math::addExact);
         }
-        return basket;
+        return counts;
     }
 
     void refresh(SellHolder holder) {
-        holder.getInventory().setItem(SLOT_SELL, sellButton(scan(holder.getInventory())));
+        holder.getInventory().setItem(SLOT_SELL, sellButton(quote(holder.owner, count(holder.getInventory()))));
     }
 
     /** Updates the SELL button after the click that is being processed has finished (the chest changes after the event). */
@@ -74,7 +96,8 @@ final class SellGui {
         });
     }
 
-    private ItemStack sellButton(Basket basket) {
+    private ItemStack sellButton(Quote quote) {
+        Basket basket = quote.basket();
         ItemStack it = new ItemStack(Material.LIME_DYE);
         ItemMeta meta = it.getItemMeta();
         meta.displayName(plugin.component("gui.sell-button"));
@@ -87,6 +110,13 @@ final class SellGui {
             for (String line : plugin.strings("gui.sell-button-lore")) {
                 if (line.trim().equals("<lines>")) lore.addAll(breakdown(basket));
                 else lore.add(plugin.comp(line, "items", items, "total", total));
+            }
+            if (quote.normalCents() > basket.total()) {
+                long percent = basket.total() * 100 / quote.normalCents();
+                lore.add(Component.empty());
+                for (String line : plugin.strings("gui.sell-bulk-lore")) {
+                    lore.add(plugin.comp(line, "percent", String.valueOf(percent), "normal", Money.format(quote.normalCents(), plugin.symbol())));
+                }
             }
         }
         lore.add(plugin.comp(plugin.str(plugin.sellOnClose() ? "gui.close-note-sell" : "gui.close-note-return")));
@@ -140,7 +170,8 @@ final class SellGui {
         Prices prices = plugin.prices();
 
         // 1. work out what is there, changing nothing
-        Basket basket = new Basket();
+        Basket basket;
+        Map<String, Integer> counts = new LinkedHashMap<>();
         List<Integer> soldSlots = new ArrayList<>(), otherSlots = new ArrayList<>();
         try {
             for (int i = 0; i < AREA; i++) {
@@ -150,10 +181,11 @@ final class SellGui {
                 if (key == null) {
                     otherSlots.add(i);
                 } else {
-                    basket.add(key, s.getAmount(), prices.book.unitCents(key));
+                    counts.merge(key, s.getAmount(), Math::addExact);
                     soldSlots.add(i);
                 }
             }
+            basket = quote(p.getUniqueId(), counts).basket();
         } catch (RuntimeException e) {
             plugin.getLogger().log(Level.SEVERE, "Could not add up the sell chest of " + p.getName() + "; nothing was changed.", e);
             return false;
@@ -184,7 +216,12 @@ final class SellGui {
             return false;
         }
 
-        // 4. tell them (the sale is done, so nothing here may undo it)
+        // 4. remember it for the bulk price, and tell them (the sale is done, so nothing here may undo it)
+        try {
+            plugin.recordSale(p.getUniqueId(), counts);
+        } catch (RuntimeException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not remember the sale of " + p.getName() + " for the bulk price", e);
+        }
         try {
             String total = Money.format(basket.total(), plugin.symbol());
             plugin.msg(p, "sold", "items", String.valueOf(basket.items()), "total", total);

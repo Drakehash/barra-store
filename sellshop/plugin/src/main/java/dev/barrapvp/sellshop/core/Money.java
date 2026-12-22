@@ -50,6 +50,19 @@ public final class Money {
         return Math.multiplyExact(unitCents, (long) amount);
     }
 
+    /** A balance from an economy plugin (dollars) in whole cents, rounded down. Not a number, negative or huge gives 0 or the cap. */
+    public static long cents(double dollars) {
+        if (Double.isNaN(dollars) || dollars <= 0) return 0;
+        if (Double.isInfinite(dollars) || dollars >= 1e15) return 1_000_000_000_000_000L;
+        return (long) Math.floor(dollars * 100.0 + 1e-6);
+    }
+
+    /** How many items at unitCents each a balance pays for (rounded down). 0 for a bad price or balance. */
+    public static long affordable(long balanceCents, long unitCents) {
+        if (balanceCents <= 0 || unitCents <= 0) return 0;
+        return balanceCents / unitCents;
+    }
+
     /** What an economy plugin is given (dollars). */
     public static double dollars(long cents) {
         return cents / 100.0;

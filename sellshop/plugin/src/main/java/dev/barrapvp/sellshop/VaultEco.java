@@ -10,11 +10,13 @@ import java.lang.reflect.Method;
 /** Pays money through Vault's Economy using reflection, so the plugin builds and loads without the Vault jar. */
 final class VaultEco {
     private final Object eco;
-    private final Method deposit, success;
+    private final Method deposit, withdraw, balance, success;
 
-    private VaultEco(Object eco, Method deposit, Method success) {
+    private VaultEco(Object eco, Method deposit, Method withdraw, Method balance, Method success) {
         this.eco = eco;
         this.deposit = deposit;
+        this.withdraw = withdraw;
+        this.balance = balance;
         this.success = success;
     }
 
@@ -27,8 +29,10 @@ final class VaultEco {
             if (rsp == null) return null;
             Object eco = rsp.getProvider();
             Method deposit = ecoClass.getMethod("depositPlayer", OfflinePlayer.class, double.class);
+            Method withdraw = ecoClass.getMethod("withdrawPlayer", OfflinePlayer.class, double.class);
+            Method balance = ecoClass.getMethod("getBalance", OfflinePlayer.class);
             Method success = Class.forName("net.milkbowl.vault.economy.EconomyResponse").getMethod("transactionSuccess");
-            return new VaultEco(eco, deposit, success);
+            return new VaultEco(eco, deposit, withdraw, balance, success);
         } catch (ReflectiveOperationException | LinkageError e) {
             return null;
         }
@@ -44,6 +48,30 @@ final class VaultEco {
             return response != null && Boolean.TRUE.equals(success.invoke(response));
         } catch (InvocationTargetException e) {
             throw new IllegalStateException("the economy plugin threw an error while paying " + player.getName(), e.getCause());
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            throw new IllegalStateException("could not talk to the economy plugin", e);
+        }
+    }
+
+    /** Takes money. true only when the economy says it was taken (so a player without enough money gets false). Errors are passed on like in {@link #deposit}. */
+    boolean withdraw(OfflinePlayer player, double amount) {
+        try {
+            Object response = withdraw.invoke(eco, player, amount);
+            return response != null && Boolean.TRUE.equals(success.invoke(response));
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("the economy plugin threw an error while charging " + player.getName(), e.getCause());
+        } catch (ReflectiveOperationException | ClassCastException e) {
+            throw new IllegalStateException("could not talk to the economy plugin", e);
+        }
+    }
+
+    /** What the player has, in dollars. */
+    double balance(OfflinePlayer player) {
+        try {
+            Object value = balance.invoke(eco, player);
+            return value instanceof Number n ? n.doubleValue() : 0;
+        } catch (InvocationTargetException e) {
+            throw new IllegalStateException("the economy plugin threw an error while reading the balance of " + player.getName(), e.getCause());
         } catch (ReflectiveOperationException | ClassCastException e) {
             throw new IllegalStateException("could not talk to the economy plugin", e);
         }

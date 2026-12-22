@@ -1,0 +1,19 @@
+name: Gamble
+main: dev.barrapvp.gamble.GamblePlugin
+version: ${project.version}
+api-version: '1.21'
+description: Blackjack, poker, coin flip and Russian roulette between two players, for server money.
+author: Darcy
+softdepend: [Vault, TheDepths]
+commands:
+  gamble:
+    description: Challenge a player nearby to a gambling game
+    usage: /gamble request <blackjack|coinflip|poker|roulette> <player> [amount]
+    aliases: [gam, bet]
+permissions:
+  gamble.play:
+    description: Lets a player ask others to play, and accept
+    default: true
+  gamble.admin:
+    description: Reload the config
+    default: op

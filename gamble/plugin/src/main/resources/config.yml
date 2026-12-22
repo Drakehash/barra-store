@@ -1,0 +1,411 @@
+# ======================================================================================================================
+#  Gamble - blackjack, poker, coin flip and Russian roulette between two players, for server money (Vault).
+#
+#  /gamble request <game> <player> [amount]   ask a player near you to play (no amount: pick the chips in a window)
+#  /gamble accept [player]   /gamble decline [player]   /gamble cancel   /gamble leave   /gamble resume   /gamble models
+#  /gamble reload            (permission gamble.admin)
+#
+#  Money: amounts are in whole currency (500, 1500, 1.5k, 2m). The stake of both players is taken when the game starts and kept in
+#  plugins/Gamble/ledger.txt until the game is over, so a crash or a restart never loses anybody's money.
+#  Texts use MiniMessage (<gold>, <bold> ...). Placeholders like <player> and <amount> are filled in by the plugin.
+# ======================================================================================================================
+
+settings:
+  currency-symbol: "$"
+  # Worlds where gambling is allowed (both players must be in one). Empty list: everywhere.
+  worlds: []
+  # How close (in blocks) two players must be to ask each other, and how long a request lasts.
+  request-distance: 10
+  request-seconds: 30
+  # A share of the pot a winner pays to nobody (money removed from the server) when a game has a winner. 0 = none. A push pays no tax.
+  tax-percent: 0
+  # Write every game's start and result to the console.
+  log-games: true
+
+games:
+  blackjack:
+    enabled: true
+    name: "Blackjack"
+    min-stake: 10
+    max-stake: 100000
+    turn-seconds: 30
+  coinflip:
+    enabled: true
+    name: "Coin Flip"
+    min-stake: 10
+    max-stake: 100000
+    turn-seconds: 15
+  poker:
+    enabled: true
+    name: "Poker"
+    min-stake: 10
+    max-stake: 100000
+    turn-seconds: 45
+    # Both players buy in for the stake and play heads-up Texas hold'em with these blinds until one has everything, the hands run out
+    # or somebody leaves. The big blind is the stake divided by this number (the small blind is half of it).
+    blind-divisor: 20
+    # Most hands in a match (0 = until somebody has all the chips).
+    max-hands: 8
+    # Seconds between two hands.
+    pause-seconds: 6
+  roulette:
+    enabled: true
+    name: "Russian Roulette"
+    min-stake: 10
+    max-stake: 100000
+    turn-seconds: 20
+    # Bullets in the six chambers (1 to 5). With one bullet it is exactly fifty-fifty.
+    bullets: 1
+    # false: the shot only hurts (shot-damage health, never lethal) and blinds and sickens the loser for a moment.
+    # true: the shot kills the loser (a real death: they lose their items as usual - the server owner's call!).
+    lethal: false
+    shot-damage: 8.0
+
+# What drink and drugs from The Depths do at the table (needs TheDepths; without it only nausea and blindness count).
+impairment:
+  enabled: true
+  # The most likely a click is to land on the next button (hit instead of stand), for someone completely gone.
+  max-fumble-chance: 0.35
+  # The most likely a card is to be read wrongly.
+  max-misread-chance: 0.60
+  # The most of their time a player can lose (0.65: 35 percent of it is left), and the least time anyone gets.
+  max-time-loss: 0.65
+  min-seconds: 8
+  # Somebody this far gone (0 to 3) is not dealt in at all. 0 = never refuse.
+  refuse-score: 1.8
+
+visuals:
+  # true: always show the cards, chips and revolver as pictures from the resource pack. false: plain items. auto: pictures for players whose
+  # client loaded a resource pack from the server (players can override with /gamble models on|off|auto).
+  custom-models: auto
+  # Game ticks between two cards on the table.
+  deal-ticks: 8
+  # The chips in the stake picker (up to 7, in whole currency).
+  chips: ["10", "50", "100", "500", "1k", "5k", "10k"]
+
+gui:
+  picker-title: "<dark_green>Place your bet <gray>· <white><game> <gray>vs <white><player>"
+  picker-info: "<gold><bold><game> <gray>against <white><player>"
+  picker-info-lore:
+    - "<gray>Left click a chip to add it,"
+    - "<gray>right click to take it away,"
+    - "<gray>shift for five at a time."
+    - ""
+    - "<gray>Minimum <white><min><gray>, maximum <white><max>"
+    - "<dark_gray>Nothing is taken until they accept."
+  picker-chip: "<gold>Chip <white><amount>"
+  picker-chip-lore:
+    - "<green>Left click: <white>+<amount>"
+    - "<red>Right click: <white>-<amount>"
+  picker-cancel: "<red><bold>Cancel"
+  picker-clear: "<yellow>Clear"
+  picker-total: "<gold>Stake: <white><amount>"
+  picker-ok: "<green><bold>Ask for <white><amount>"
+  picker-ok-low: "<red>Stake is under the minimum (<min>)"
+  close: "<red><bold>Close"
+  impaired-line: "<red>You are <state>"
+  impaired-what: "<gray>In your blood: <white><what>"
+
+  # --- coin flip
+  coin-title: "<gold>Coin Flip <gray>· <white><a> <gray>vs <white><b> <gray>· <gold><amount>"
+  coin-spin: "<gray>The coin spins..."
+  coin-heads: "<gold><bold>HEADS"
+  coin-tails: "<gray><bold>TAILS"
+  coin-pot: "<gold><bold>POT <white><amount>"
+  coin-pot-lore:
+    - "<gray>Each player put in <white><stake>"
+    - "<gray>The winner takes it all."
+  coin-button-heads: "<gold><bold>Call HEADS"
+  coin-button-tails: "<gray><bold>Call TAILS"
+  coin-button-lore:
+    - "<gray>Click to call it."
+  coin-calling: "<yellow>Call it! <white><seconds>s"
+  coin-waiting: "<gray><player> is calling it..."
+  coin-flipping: "<yellow>In the air..."
+  coin-won: "<green><bold>You won! <gray>It landed <white><result>"
+  coin-lost: "<red><bold>You lost <gray>It landed <white><result>"
+  coin-word-heads: "heads"
+  coin-word-tails: "tails"
+  coin-head: "<white><player>"
+  coin-head-lore-waiting:
+    - "<gray>Stake: <gold><stake>"
+  coin-head-lore:
+    - "<gray>Stake: <gold><stake>"
+    - "<gray>Has: <white><call>"
+
+  # --- blackjack
+  bj-title: "<dark_green>Blackjack <gray>· <white><a> <gray>vs <white><b> <gray>· <gold><amount>"
+  bj-pot: "<gold><bold>POT <white><amount>"
+  bj-pot-lore:
+    - "<gray>Each player put in <white><stake>"
+    - "<gray>Closest to 21 takes it all."
+  bj-opp: "<white><player>"
+  bj-opp-lore:
+    - "<gray>Cards: <white><cards>"
+  bj-me: "<white><player> <gray>(you)"
+  bj-hidden: "<gray>A card face down"
+  bj-more: "<gray>+<count> more card(s) before these"
+  bj-deck: "<gray>The deck <dark_gray>(<left> cards left)"
+  bj-opp-waiting: "<gray><player> is waiting."
+  bj-opp-playing: "<yellow><player> is deciding..."
+  bj-opp-done: "<gray><player> stands."
+  bj-opp-total: "<white><player> <gray>has <white><total>"
+  bj-total: "<white>You have <gold><total>"
+  bj-standing: "<white>You stand on <gold><total>"
+  bj-bust: "<red><bold>BUST <gray>(<total>)"
+  bj-won: "<green><bold>You win! <gray><mine> to <theirs>"
+  bj-lost: "<red><bold>You lose <gray><mine> to <theirs>"
+  bj-push: "<yellow><bold>Push <gray><mine> to <theirs>"
+  bj-showdown: "<gold>Showdown <gray>· <white><nameA> <gold><a> <gray>- <white><nameB> <gold><b>"
+  bj-hit: "<green><bold>HIT"
+  bj-hit-lore:
+    - "<gray>Take another card."
+  bj-stand: "<red><bold>STAND"
+  bj-stand-lore:
+    - "<gray>Keep what you have."
+  bj-clock: "<yellow>Your move: <white><seconds>s"
+  bj-waiting: "<gray><player> is deciding: <white><seconds>s"
+  bj-bar: "<red>Decide! <white><seconds>s"
+  bj-word-hit: "hit"
+  bj-word-stand: "stand"
+
+  # --- russian roulette
+  rr-title: "<dark_red>Russian Roulette <gray>· <white><a> <gray>vs <white><b> <gray>· <gold><amount>"
+  rr-pot: "<gold><bold>POT <white><amount>"
+  rr-pot-lore:
+    - "<gray>Each player put in <white><stake>"
+    - "<gray>Whoever survives takes it all."
+  rr-head: "<white><player>"
+  rr-head-lore:
+    - "<gray>Stake: <gold><stake>"
+  rr-turn: "<yellow><player>'s turn"
+  rr-gun: "<gray><bold>THE REVOLVER"
+  rr-gun-lore:
+    - "<gray>Six chambers, <white><bullets> <gray>loaded."
+    - "<gray>Pull the trigger on yourself."
+  rr-chamber-closed: "<gray>Chamber"
+  rr-chamber-hammer: "<gold><bold>Under the hammer"
+  rr-chamber-hammer-lore:
+    - "<gray>This is the one that fires next."
+  rr-chamber-empty: "<gray>Empty <dark_gray>(it clicked)"
+  rr-chamber-bang: "<red><bold>BANG"
+  rr-info: "<white>The game"
+  rr-info-lore:
+    - "<gray>Bullets in the gun: <white><bullets>"
+    - "<gray>Triggers pulled: <white><pulls>"
+    - "<gray>Bullets left: <white><left>"
+    - "<white><last>"
+  rr-pull: "<red><bold>PULL THE TRIGGER"
+  rr-pull-lore:
+    - "<gray>Point it at yourself and fire."
+  rr-spinning: "<gray>Spinning the cylinder..."
+  rr-waiting: "<gray>Waiting for <white><player>"
+  rr-clock: "<yellow>Pull it! <white><seconds>s"
+  rr-suspense: "<red><player> pulls the trigger..."
+  rr-survived: "<green><bold>You live"
+  rr-shot: "<red><bold>You were shot"
+  rr-last-click: "<green>Click. <player> lives."
+  rr-last-bang: "<red>BANG. <player> is shot."
+
+  # --- poker
+  pk-title: "<dark_green>Poker <gray>· <white><a> <gray>vs <white><b> <gray>· <gold><amount>"
+  pk-unlimited: "unlimited"
+  pk-head: "<white><player>"
+  pk-head-stack: "<gray>Chips: <gold><amount>"
+  pk-head-bet: "<gray>Bet: <yellow><amount>"
+  pk-head-dealer: "<gray>Dealer and small blind"
+  pk-head-bb: "<gray>Big blind"
+  pk-head-folded: "<red>Folded"
+  pk-head-allin: "<red><bold>ALL-IN"
+  pk-head-turn: "<yellow>Thinking..."
+  pk-stack: "<gray>Chips behind: <gold><amount>"
+  pk-stack-lore:
+    - "<gray>The chips <white><player> <gray>still has."
+  pk-bet: "<gray>Bet: <yellow><amount>"
+  pk-bet-lore:
+    - "<gray>What <white><player> <gray>has put in this round."
+  pk-pot: "<gold><bold>POT <white><amount>"
+  pk-pot-lore:
+    - "<gray>Everything in the middle."
+    - "<dark_gray>Each player started with <stake>"
+  pk-pot-empty: "<gray>The pot is empty"
+  pk-hole-back: "<gray><player>'s card"
+  pk-button: "<white><bold>Dealer button"
+  pk-button-lore:
+    - "<white><player> <gray>deals this hand."
+  pk-hand-info: "<white>Hand <gold><hand> <gray>of <gold><max>"
+  pk-hand-info-unlimited: "<white>Hand <gold><hand>"
+  pk-hand-info-lore:
+    - "<gray>Blinds: <white><sb> <gray>/ <white><bb>"
+    - "<gray>Bought in for <white><stake> <gray>each"
+    - "<dark_gray>/gamble leave cashes you out"
+  pk-clock: "<yellow>Your move: <white><seconds>s"
+  pk-clock-wait: "<gray><player> is deciding: <white><seconds>s"
+  pk-clock-next: "<gray>Next hand in <white><seconds>s"
+  pk-clock-deal: "<gray>Dealing..."
+  pk-clock-over: "<gold>The match is over"
+  pk-hint: "<gray>You have: <white><hand>"
+  pk-hint-folded: "<gray>You folded this hand"
+  pk-hint-none: "<gray>Waiting for your cards"
+  pk-last-blinds: "<gray>Blinds are in: <white><sb> <gray>/ <white><bb>"
+  pk-last-fold: "<white><player> <gray>folds"
+  pk-last-check: "<white><player> <gray>checks"
+  pk-last-call: "<white><player> <gray>calls <gold><amount>"
+  pk-last-raise: "<white><player> <gray>raises to <gold><amount>"
+  pk-last-allin: "<white><player> <red>is all-in <gold><amount>"
+  pk-fold: "<red><bold>FOLD"
+  pk-fold-lore:
+    - "<gray>Give up this hand."
+  pk-check: "<aqua><bold>CHECK"
+  pk-check-lore:
+    - "<gray>Pass without betting."
+  pk-call: "<green><bold>CALL <gold><amount>"
+  pk-call-allin: "<green><bold>CALL <gold><amount> <red>(all-in)"
+  pk-call-lore:
+    - "<gray>Match the bet: <white><amount>"
+  pk-raise-min: "<gold><bold>MIN RAISE <white>to <amount>"
+  pk-raise-half: "<gold><bold>HALF POT <white>to <amount>"
+  pk-raise-pot: "<gold><bold>POT RAISE <white>to <amount>"
+  pk-raise-max: "<gold><bold>MAX BET <white>to <amount>"
+  pk-raise-allin: "<red><bold>ALL-IN <white>to <amount>"
+  pk-raise-lore:
+    - "<gray>Your bet becomes <white><amount>"
+    - "<gray>(<white><more> <gray>more chips)"
+  pk-word-fold: "fold"
+  pk-word-check: "check"
+  pk-word-call: "call"
+  pk-word-min: "min raise"
+  pk-word-half: "half-pot raise"
+  pk-word-pot: "pot raise"
+  pk-word-max: "max bet"
+  pk-result-win: "<green><bold>You won the hand <gold>+<amount>"
+  pk-result-lose: "<red><bold>You lost the hand"
+  pk-result-split: "<yellow><bold>Split pot"
+  pk-result-showdown-line: "<player> wins <amount> with <hand>"
+  pk-result-fold-line: "<other> folded, <player> wins <amount>"
+  pk-result-split-line: "Both players have <hand>"
+  pk-bar-win: "<green>You win the hand! <gold>+<amount>"
+  pk-bar-lose: "<red>You lose the hand."
+  pk-bar-clock: "<red>Decide! <white><seconds>s"
+
+messages:
+  prefix: "<dark_gray>[<gold>Gamble<dark_gray>] <gray>"
+  help:
+    - "<gold><bold>Gamble <gray>- play a game for money against a player near you"
+    - "<yellow>/gamble request <game> <player> [amount] <gray>- ask somebody (blackjack, coinflip, poker, roulette)"
+    - "<yellow>/gamble accept [player] <gray>- say yes     <yellow>/gamble decline [player] <gray>- say no"
+    - "<yellow>/gamble cancel <gray>- take your request back"
+    - "<yellow>/gamble leave <gray>- walk away from the table (you forfeit)"
+    - "<yellow>/gamble resume <gray>- open the table window again"
+    - "<yellow>/gamble models [on|off|auto] <gray>- pictures from the resource pack, or plain items"
+    - "<dark_gray>Drink and drugs make your hands slip, your eyes swim and your time short."
+
+  only-players: "<red>Only players can do that."
+  no-permission-you: "<red>You are not allowed to do that."
+  no-permission-them: "<red><player> is not allowed to gamble."
+  usage-request: "<gray>Usage: <white>/gamble request <blackjack|coinflip|poker|roulette> <player> [amount]"
+  game-unknown: "<red>That is not a game here. Games: <white><games>"
+  game-disabled: "<red><game> is switched off on this server."
+  self: "<red>You cannot play against yourself."
+  world-not-allowed-you: "<red>Gambling is not allowed in this world."
+  world-not-allowed-them: "<red><player> is in a world where gambling is not allowed."
+  busy-you: "<red>You are already in a game. <gray>(/gamble leave to walk away)"
+  busy-them: "<red><player> is already in a game."
+  dead-you: "<red>You cannot gamble while dead."
+  dead-them: "<red><player> is dead."
+  too-impaired-you: "<red>You are in no state to gamble: nobody will deal you in. Sober up first."
+  too-impaired-them: "<red><player> is too far gone to gamble."
+  too-far: "<red>You must be within <distance> blocks of each other, in the same world."
+  stake-low: "<red>The minimum stake is <min>."
+  stake-high: "<red>The maximum stake is <max>."
+  no-economy: "<red>There is no economy on this server right now: no money can change hands."
+  poor-you: "<red>You do not have <amount>."
+  poor-them: "<red><player> does not have <amount>."
+  economy-error: "<red>The bank is not answering. Nothing was taken. Try again in a moment."
+  player-not-found: "<red>There is no player called <player> online."
+  bad-amount: "<red>\"<amount>\" is not an amount of money. Try 500, 1.5k or 2m."
+  pending-self: "<red>You already asked somebody. <gray>(/gamble cancel takes it back)"
+  request-sent: "<gray>You asked <white><player> <gray>to play <white><game> <gray>for <gold><amount><gray>. They have <seconds> seconds."
+  request-received: "<white><from> <gray>wants to play <white><game> <gray>for <gold><amount> <gray>against you. <click:run_command:'/gamble accept <from>'><hover:show_text:'<gray>Play it'><green><bold>[ACCEPT]</bold></hover></click> <click:run_command:'/gamble decline <from>'><hover:show_text:'<gray>No thanks'><red><bold>[DECLINE]</bold></hover></click>"
+  request-expired-from: "<gray>Your request to <white><player> <gray>ran out."
+  request-expired-to: "<gray>The request from <white><player> <gray>ran out."
+  no-requests: "<red>Nobody has asked you to play."
+  no-request-from: "<red><player> has not asked you to play."
+  many-requests: "<red>Several players asked you: <white><players><red>. Say which: /gamble accept <name>"
+  request-gone: "<red><player> is not here any more."
+  could-not-start: "<red>The game could not start."
+  request-declined-you: "<gray>You said no to <white><player><gray>."
+  request-declined-them: "<white><player> <gray>said no."
+  request-cancelled-to: "<white><player> <gray>took their request back."
+  request-cancelled-you: "<gray>Your request is cancelled."
+  no-outgoing: "<gray>You have nothing to cancel."
+  not-in-game: "<red>You are not in a game."
+  models-state: "<gray>Pictures from the resource pack: <white><state> <gray>(showing <white><showing><gray>)."
+  usage-models: "<gray>Usage: <white>/gamble models <on|off|auto>"
+  reloaded: "<green>Reloaded. Games on: <white><games><green>. Problems found in config.yml: <white><problems><green> (see the console)."
+  paid-owed: "<green>You were paid <white><amount> <green>that was owed from an earlier game."
+  owed-delayed: "<yellow>The bank could not pay you <white><amount> <yellow>just now. It is safe and will be paid to you automatically."
+  game-cancelled: "<gray>The game was cancelled. Your stake was given back."
+  left-before-start: "<white><player> <gray>left before it began. Both stakes are given back."
+  forfeit-win: "<white><player> <gray>left the table. You take the pot."
+  forfeit-lose: "<red>You walked away from the table and lost your stake."
+  death-roulette: "<red><player> <gray>lost at Russian roulette"
+
+  title-request: "<gold><bold>GAMBLE"
+  subtitle-request: "<white><from> <gray>wants <white><game> <gray>for <gold><amount>"
+  title-win: "<gold><bold>YOU WIN"
+  subtitle-win: "<green>+<amount>"
+  title-lose: "<red><bold>YOU LOSE"
+  subtitle-lose: "<red>-<lost>"
+  title-push: "<yellow><bold>PUSH"
+  subtitle-push: "<gray>Stakes given back"
+  title-bang: "<dark_red><bold>BANG!"
+  subtitle-bang: "<red><player> was shot"
+  result-win: "<green>You won <gold><amount> <green>from <white><other><green>. <gray>(paid out: <payout>)"
+  result-lose: "<red>You lost <gold><lost> <red>to <white><player><red>."
+  result-push: "<yellow>It is a push: you both get your stake back."
+
+  coin-call-now: "<yellow>Call it: heads or tails?"
+  coin-waiting-call: "<gray><player> is calling the coin..."
+  coin-timeout: "<gray><player> took too long: a side was picked for them."
+  coin-called: "<white><player> <gray>calls <gold><side><gray>. The coin is in the air..."
+  coin-landed: "<gray>It landed on <gold><side><gray>."
+  coin-in-the-air: "<gray>The coin is already in the air: the result stands."
+
+  bj-start: "<gray>Blackjack: the hand closest to 21 wins. <white><player> <gray>plays first."
+  bj-your-turn: "<yellow>Your turn: hit or stand. <gray>(<seconds>s)"
+  bj-their-turn: "<gray>Waiting for <white><player><gray>..."
+  bj-hit: "<white><player> <gray>hits."
+  bj-stand: "<white><player> <gray>stands."
+  bj-bust-you: "<red>Bust! You went over 21."
+  bj-fumble: "<red>Your hand slipped! You meant to <white><meant><red> but you chose to <white><did><red>."
+  bj-timeout: "<gray><player> ran out of time and stands."
+  bj-opp-done: "<white><player> <gray>is done."
+  bj-showdown: "<gold>Cards up!"
+  bj-detail: "<gray><a> <dark_gray>vs <gray><b>"
+
+  rr-start: "<gray>Russian roulette: <white><bullets> <gray>bullet(s) in six chambers. <white><player> <gray>goes first."
+  rr-your-turn: "<yellow>Your turn. Pull the trigger."
+  rr-their-turn: "<gray><player> is next."
+  rr-timeout: "<gray><player> hesitated too long: the trigger gets pulled."
+  rr-raise: "<white><player> <gray>raises the revolver..."
+  rr-raise-shaky: "<white><player> <gray>raises the revolver with a shaking hand..."
+  rr-click: "<green>*click* <gray>- <white><player> <gray>lives."
+  rr-bang-detail: "<red><player> <gray>took the bullet."
+
+  pk-start: "<gray>Poker: <gold><amount> <gray>each, blinds <white><sb> <gray>/ <white><bb><gray>, hands: <white><hands><gray>. The chips you have at the end are paid out."
+  pk-hand-start: "<gray>Hand <white><hand><gray>: <white><dealer> <gray>deals. Blinds <white><sb> <gray>/ <white><bb><gray>."
+  pk-your-turn: "<yellow>Your move. <gray>(<seconds>s)"
+  pk-their-turn: "<gray>Waiting for <white><player><gray>..."
+  pk-timeout: "<gray><player> ran out of time."
+  pk-fumble: "<red>Your hand slipped! You meant <white><meant><red> but pressed <white><did><red>."
+  pk-fold: "<white><player> <gray>folds."
+  pk-check: "<white><player> <gray>checks."
+  pk-call: "<white><player> <gray>calls <gold><amount><gray>."
+  pk-raise: "<white><player> <gray>raises to <gold><amount><gray>."
+  pk-allin: "<white><player> <red>goes all-in <gold><amount><red>!"
+  pk-hand-win: "<white><player> <gray>wins <gold><amount> <gray>with <white><hand> <dark_gray>(<other>: <otherhand>)"
+  pk-hand-fold: "<white><player> <gray>wins <gold><amount> <gray>because <white><other> <gray>folded."
+  pk-hand-split: "<yellow>Split pot of <amount>: both players have <white><hand><yellow>."
+  pk-left: "<white><player> <gray>left the table. The match ends and the chips are paid out."
+  pk-match-over: "<gray>Match over after <white><hands> <gray>hand(s): <white><a> <gold><chips_a> <dark_gray>/ <white><b> <gold><chips_b>"

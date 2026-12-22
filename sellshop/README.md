@@ -22,6 +22,11 @@ set `takeover-command: false` in `config.yml` to stop that.
 `/sell` only opens in the worlds listed under `settings.worlds` (`[]` means every world); anywhere else it says the shop isn't open there.
 `/shop` follows the same list, unless you give it its own under `shop.worlds`.
 
+**Command conflicts (1.1.1):** `/sell` and `/shop` always open SellShop, even with EssentialsX, an old shop plugin or a `sell:` alias in
+`commands.yml`. SellShop claims both commands again once the server has fully started (and once more 10 seconds later), and if something
+still grabs them, a typed `/sell` or `/shop` is sent to `/sellshop:sell` / `/sellshop:shop`. The other plugin's version still works with its
+prefix, e.g. `/essentials:sell`. If you use CmdLock, block EssentialsX's selling with `essentials:sell` in `always-blocked` (not plain `sell`).
+
 **Updating from 1.0.0:** `/shop` used to open the sell chest. It now opens the buy shop, and the sell chest is `/sell`. Your old
 `config.yml` keeps working: the new `shop:` and `dynamic-pricing:` sections and their texts are taken from the jar until you add them to
 your own file. To change the shop or the bulk price, copy those sections from the jar's `config.yml` (or delete your file and let the plugin

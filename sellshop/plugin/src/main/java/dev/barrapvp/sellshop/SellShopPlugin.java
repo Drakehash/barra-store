@@ -63,6 +63,7 @@ public final class SellShopPlugin extends JavaPlugin implements TabCompleter {
         loadPrices();
         loadSold();
         getServer().getPluginManager().registerEvents(new GuiListener(this), this);
+        getServer().getPluginManager().registerEvents(new CommandGuard(this), this);
 
         for (String name : List.of("sell", "shop")) {
             PluginCommand command = getCommand(name);
@@ -287,19 +288,37 @@ public final class SellShopPlugin extends JavaPlugin implements TabCompleter {
      * are still starting, makes ours work at once (the command list is sent to players after this). The other plugin keeps its own
      * name-prefixed command, like /simpleshop:shop.
      */
-    private void takeOver(PluginCommand mine) {
-        if (!getConfig().getBoolean("settings.takeover-command", true)) return;
+    /** Claims /sell (and its /sellshop alias) and /shop again, then refreshes players' command lists. Safe to call any time. */
+    void claimCommands() {
+        boolean changed = false;
+        for (String name : List.of("sell", "shop")) {
+            PluginCommand command = getCommand(name);
+            if (command != null) changed |= takeOver(command);
+        }
+        PluginCommand sell = getCommand("sell");
+        if (sell != null && getConfig().getBoolean("settings.takeover-command", true)) {
+            Map<String, Command> known = Bukkit.getCommandMap().getKnownCommands();
+            if (known.get("sellshop") != sell) { known.put("sellshop", sell); changed = true; }
+        }
+        if (changed) Bukkit.getOnlinePlayers().forEach(Player::updateCommands);
+    }
+
+    private boolean takeOver(PluginCommand mine) {
+        if (!getConfig().getBoolean("settings.takeover-command", true)) return false;
         String name = mine.getName();
         try {
             Map<String, Command> known = Bukkit.getCommandMap().getKnownCommands();
             Command current = known.get(name);
-            if (current == null || current == mine) return;
+            if (current == mine) return false;
+            if (current == null) { known.put(name, mine); return true; }
             String owner = current instanceof PluginCommand pc ? pc.getPlugin().getName() : current.getClass().getSimpleName();
             known.put(name, mine);
             getLogger().info(owner + " had /" + name + ", so SellShop took it over (that command still works as /" + owner.toLowerCase(Locale.ROOT) + ":" + name + "). "
                 + "Set takeover-command to false in config.yml to leave it alone.");
+            return true;
         } catch (RuntimeException e) {
             getLogger().warning("Could not take over /" + name + " from another plugin: " + e);
+            return false;
         }
     }
 

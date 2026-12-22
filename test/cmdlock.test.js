@@ -13,11 +13,12 @@ test("CmdLock rules", { skip: !hasJava }, () => {
   assert.match(execFileSync("java", ["-cp", out, "LockHarness"], { encoding: "utf8" }), /ALL OK/);
 });
 
-test("CmdLock config: nothing allowed by default, sell and esell always blocked, ah never blocked", () => {
+test("CmdLock config: nothing allowed by default, EssentialsX selling always blocked, SellShop's /sell and /ah never blocked", () => {
   const cfg = fs.readFileSync(path.join(PL, "src/main/resources/config.yml"), "utf8");
   assert.match(cfg, /^allowed-commands: \[\]$/m);
-  const blocked = [...cfg.split("always-blocked:")[1].split("\nmessages:")[0].matchAll(/^  - ([a-z]+)$/gm)].map(m => m[1]);
-  assert.ok(blocked.includes("sell") && blocked.includes("esell") && !blocked.includes("ah"));
+  const blocked = [...cfg.split("always-blocked:")[1].split("\n\n")[0].matchAll(/^  - ([a-z:]+)$/gm)].map(m => m[1]);
+  assert.ok(blocked.includes("essentials:sell") && blocked.includes("esell") && !blocked.includes("ah"), blocked.join());
+  assert.ok(!blocked.includes("sell") && !blocked.includes("shop"), "bare /sell and /shop must stay usable for SellShop");
   const src = fs.readFileSync(path.join(PL, "src/main/java/dev/barrapvp/cmdlock/CmdLockPlugin.java"), "utf8");
   for (const k of [...src.matchAll(/msg\("([a-z-]+)"/g)].map(m => m[1])) assert.match(cfg, new RegExp("^  " + k + ":", "m"), k);
   assert.match(fs.readFileSync(path.join(PL, "src/main/resources/plugin.yml"), "utf8"), /main: dev\.barrapvp\.cmdlock\.CmdLockPlugin/);

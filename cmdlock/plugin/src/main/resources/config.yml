@@ -5,9 +5,12 @@
 # Ops (and anyone with cmdlock.bypass) can use everything except always-blocked.
 allowed-commands: []
 
-# Blocked for EVERYONE, ops included. /ah is the only way to sell.
+# Blocked for EVERYONE, ops included.
+# A name with a plugin prefix blocks only that plugin's version: "essentials:sell" stops EssentialsX's /sell
+# but lets SellShop's /sell work.
 always-blocked:
-  - sell
+  - essentials:sell
+  - essentials:worth
   - esell
   - sellall
   - sellhand
@@ -26,5 +29,5 @@ vanilla-allowed-commands:
 
 messages:
   blocked: "&cUnknown or blocked command."
-  always-blocked: "&cThat command is disabled. Use &e/ah &cto sell items."
+  always-blocked: "&cThat command is disabled. Use &e/sell &cor &e/ah &cto sell items."
   vanilla-blocked: "&cCommands are off in the vanilla world. Use &e/lobby &cto leave."

@@ -45,17 +45,25 @@ public final class CmdLockPlugin extends JavaPlugin implements Listener {
         return ChatColor.translateAlternateColorCodes('&', getConfig().getString("messages." + key, def));
     }
 
+    /** The plugin that owns a bare command on this server ("sell" -> "sellshop"), or null. */
+    private String owner(String typed) {
+        String f = Lock.full(typed);
+        if (f.contains(":")) return null;
+        Command c = getServer().getCommandMap().getCommand(f);
+        return c instanceof org.bukkit.command.PluginCommand pc ? pc.getPlugin().getName().toLowerCase(Locale.ROOT) : null;
+    }
+
     private void refreshAll() { getServer().getOnlinePlayers().forEach(Player::updateCommands); }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
         boolean vanilla = vanilla(p);
-        if (lock.canRun(e.getMessage(), free(p), vanilla)) return;
+        if (lock.canRun(e.getMessage(), free(p), vanilla, owner(e.getMessage()))) return;
         e.setCancelled(true);
         String label = Lock.label(e.getMessage());
-        boolean always = getConfig().getStringList("always-blocked").stream().map(Lock::clean).anyMatch(label::equals);
-        p.sendMessage(always ? msg("always-blocked", "&cThat command is disabled. Use &e/ah &cto sell items.")
+        boolean always = !lock.canRun(e.getMessage(), true, false, owner(e.getMessage()));
+        p.sendMessage(always ? msg("always-blocked", "&cThat command is disabled. Use &e/sell &cor &e/ah &cto sell items.")
                     : vanilla ? msg("vanilla-blocked", "&cCommands are off in the vanilla world. Use &e/lobby &cto leave.")
                              : msg("blocked", "&cUnknown or blocked command."));
     }
@@ -65,7 +73,7 @@ public final class CmdLockPlugin extends JavaPlugin implements Listener {
     public void onCommandList(PlayerCommandSendEvent e) {
         boolean free = free(e.getPlayer());
         boolean vanilla = vanilla(e.getPlayer());
-        e.getCommands().removeIf(c -> !lock.canRun(c, free, vanilla));
+        e.getCommands().removeIf(c -> !lock.canRun(c, free, vanilla, owner(c)));
     }
 
     /** Re-send the tab-complete list when someone enters or leaves a vanilla world. */

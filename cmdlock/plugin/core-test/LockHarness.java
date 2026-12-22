@@ -18,6 +18,11 @@ public class LockHarness {
         check(!v.canRun("/ah", false, true) && !v.canRun("/msg Bob hi", false, true) && !v.canRun("/bounty Bob 5k", false, true), "vanilla: normally allowed commands are blocked");
         check(v.canRun("/ah", false, false) && !v.canRun("/lobby", false, false), "outside vanilla the normal list applies");
         check(v.canRun("/gamemode creative", true, true) && !v.canRun("/sell", true, true), "vanilla: ops keep commands, sell still blocked");
+        Lock e = new Lock(List.of("sell", "shop", "ah"), List.of("essentials:sell", "essentials:worth", "esell"));
+        check(e.canRun("/sell", false, false, "sellshop") && e.canRun("/sellshop:sell", false, false, null) && e.canRun("/shop", false, false, "sellshop"), "SellShop's /sell and /shop work");
+        check(!e.canRun("/essentials:sell hand", true, false, null) && !e.canRun("/sell", true, false, "essentials"), "EssentialsX's /sell blocked, even for ops, even typed bare when Essentials owns it");
+        check(!e.canRun("/esell", true, false, null) && e.canRun("/ah", false, false, null), "esell blocked, ah fine");
+        check(e.canRun("/sell", false, false, null), "unknown owner: bare /sell allowed (SellShop takes it over)");
         System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED"); System.exit(fails == 0 ? 0 : 1);
     }
 }
